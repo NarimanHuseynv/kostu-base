@@ -43,7 +43,10 @@ export const GLOBAL_ROLE_LABELS = labels<GlobalRole>({
   student: "Öğrenci",
   academic_advisor: "Akademik danışman",
   sks_admin: "SKS yetkilisi",
+  super_admin: "Süper admin",
 });
+/** Süper admin, SKS yetkilisinin bütün yetkilerine sahiptir */
+export const isSksRole = (role: string | null | undefined) => role === "sks_admin" || role === "super_admin";
 
 export const CLUB_ROLE_LABELS = labels<ClubRole>({
   president: "Kulüp başkanı",

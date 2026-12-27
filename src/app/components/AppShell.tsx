@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { EMPTY, api, fetchBundle, getMyProfile, type DataKey } from "../lib/api";
+import { isSksRole } from "../lib/constants";
 import { KOSTU_LINKS, KOSTU_SITE, SKS, UNIVERSITY } from "../lib/kostu";
 import { recovery, supabase } from "../lib/supabase";
 import { tr, trx, type Key } from "../lib/i18n";
@@ -189,7 +190,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
 
   const ctx: AppCtx = useMemo(() => {
     const mine = profile ? data.members.filter((m) => m.user_id === profile.id && m.status === "ACTIVE") : [];
-    const isSks = profile?.global_role === "sks_admin";
+    const isSks = isSksRole(profile?.global_role);
     const managedClubIds = mine.filter((m) => MANAGER.includes(m.role)).map((m) => m.club_id);
     const advisorClubIds = profile ? data.clubs.filter((c) => c.advisor_id === profile.id).map((c) => c.id) : [];
     return {
@@ -202,6 +203,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
       notify,
       confirmAsync,
       isSks,
+      isSuper: profile?.global_role === "super_admin",
       managedClubIds,
       staffClubIds: mine.filter((m) => m.role !== "member").map((m) => m.club_id),
       advisorClubIds,

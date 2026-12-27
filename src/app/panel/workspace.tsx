@@ -5,8 +5,10 @@ import { CalendarPlus, Check, Copy, FileCheck2, Images, ListTodo, Mail, MapPin, 
 import { api } from "../lib/api";
 import {
   ADVISOR_SCOPES,
+  CLUB_CATEGORIES,
   CLUB_ROLE_LABELS,
   CLUB_STATUS,
+  FACULTIES,
   MESSAGE_STATUS,
   SOCIAL_LABELS,
   academicTerm,
@@ -19,9 +21,10 @@ import {
   notesOf,
   reportState,
   termLabel,
+  withCurrent,
 } from "../lib/constants";
 import { SKS, UNIVERSITY } from "../lib/kostu";
-import { clubInfoSchema, parse } from "../lib/schemas";
+import { clubAdminSchema, clubInfoSchema, parse } from "../lib/schemas";
 import { tr, trx } from "../lib/i18n";
 import { changedVideos, videoText } from "../lib/video";
 import type { Club, Committee, EventItem, RosterRow, SocialKey } from "../lib/types";
@@ -31,7 +34,7 @@ import { ComplianceCard } from "../components/Compliance";
 import { errMsg, useAct, useApp } from "../components/ctx";
 import { EventDetail } from "../components/event";
 import { ReportBadge, ReportModal } from "../components/eventReport";
-import { Avatar, Badge, Button, Card, Empty, EmptyState, ErrorBox, Facts, Field, Modal, SectionTitle, Tabs } from "../components/ui";
+import { Avatar, Badge, Button, Card, Empty, EmptyState, ErrorBox, Facts, Field, Modal, Options, SectionTitle, Tabs } from "../components/ui";
 import { useUrlState } from "../components/url";
 import { VideoFields } from "../components/video";
 import { ClubStats } from "./ClubStats";
@@ -442,7 +445,9 @@ function ClubInfo({ club, roster, lead, audit }: { club: Club; roster: RosterRow
 }
 
 const SOCIAL_KEYS = Object.keys(SOCIAL_LABELS) as SocialKey[];
-function EditClub({ club, roster, onClose }: { club: Club; roster: RosterRow[]; onClose: () => void }) {
+/** Süper adminde kulübün adı, kategorisi, fakültesi ve kuruluş tarihi de açılır. roster: sekreter seçilebilecek üyeler */
+export function EditClub({ club, roster, onClose }: { club: Club; roster: Pick<RosterRow, "user_id" | "full_name" | "status">[]; onClose: () => void }) {
+  const { isSuper } = useApp();
   const { busy, err, submit } = useForm();
   const [logo, setLogo] = useState(club.logo_url);
   const [video, setVideo] = useState(() => videoText(club));
@@ -452,30 +457,49 @@ function EditClub({ club, roster, onClose }: { club: Club; roster: RosterRow[]; 
     contact_email: club.contact_email ?? "",
     areas: (club.activity_areas ?? []).join(", "),
     secretary_id: club.secretary_id ?? "",
+    name: club.name,
+    category: club.category,
+    faculty: club.faculty ?? "",
+    founded_on: club.founded_on ?? "",
   });
   const [soc, setSoc] = useState(() => Object.fromEntries(SOCIAL_KEYS.map((k) => [k, club.socials?.[k] ?? ""])) as Record<SocialKey, string>);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const save = () =>
-    api.updateClub(
-      club.id,
-      parse(clubInfoSchema, {
-        description: f.description,
-        vision: f.vision,
-        logo_url: logo,
-        contact_email: f.contact_email,
-        socials: soc,
-        secretary_id: f.secretary_id,
-        activity_areas: f.areas
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean),
-      }),
-      changedVideos(club, video),
-    );
+  const save = () => {
+    const { areas, ...rest } = f;
+    const activity_areas = areas
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const p = { ...rest, logo_url: logo, socials: soc, activity_areas };
+    return isSuper
+      ? api.superSaveClub(club.id, parse(clubAdminSchema, p), changedVideos(club, video))
+      : api.updateClub(club.id, parse(clubInfoSchema, p), changedVideos(club, video));
+  };
   return (
     <Modal open onClose={onClose} size="lg" title={tr("Kulüp bilgilerini düzenle")}>
       <form className="space-y-3" onSubmit={submit(save, tr("Kulüp bilgileri güncellendi."), onClose)}>
         <ErrorBox>{err}</ErrorBox>
+        {isSuper && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={tr("Kulüp adı")} required hint={tr("Ad değişirse kulüp sayfasının adresi de değişir")}>
+              <input className="kb-input" value={f.name} minLength={3} onChange={set("name")} required />
+            </Field>
+            <Field label={tr("Kategori")} required>
+              <select className="kb-input" value={f.category} onChange={set("category")}>
+                <Options of={withCurrent(CLUB_CATEGORIES, club.category)} />
+              </select>
+            </Field>
+            <Field label={tr("Fakülte")}>
+              <select className="kb-input" value={f.faculty} onChange={set("faculty")}>
+                <option value="">{tr("Seçin")}</option>
+                <Options of={withCurrent(FACULTIES, club.faculty)} />
+              </select>
+            </Field>
+            <Field label={tr("Kuruluş tarihi")}>
+              <input type="date" className="kb-input" value={f.founded_on} onChange={set("founded_on")} />
+            </Field>
+          </div>
+        )}
         <div className="flex items-center gap-4">
           <ClubLogo club={{ ...club, logo_url: logo }} size={64} />
           <div className="min-w-0 flex-1">

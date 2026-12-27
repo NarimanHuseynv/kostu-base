@@ -38,6 +38,7 @@ Kulüp kurma başvurusu, etkinlik onayı, servisli kayıt, karekodlu yoklama ve 
 | **Komite ve görevler** | Kulüp komiteleri, görev panosu, not veya dosyayla teslim. |
 | **Görsel ve video** | Etkinlik afişi ve fotoğrafları, YouTube ve Instagram videosu, görselli duyuru. |
 | **SKS yönetimi** | Kullanıcı arama, rol değiştirme, hesap kapatma, denetim kaydı, PDF ve Excel raporları. |
+| **Sistem yönetimi** | Süper admin hesap açar, şifre ve rol verir. Kulüp, etkinlik, salon, duyuru, video ve katılım belgesi kayıtlarını veritabanına girmeden düzeltir veya siler. |
 | **Arayüz** | Türkçe, Azerbaycanca, İngilizce ve Rusça. Açık ve koyu tema, `Ctrl K` araması, takvim aboneliği, tarayıcı bildirimi. |
 
 ## Ekran görüntüleri
@@ -130,6 +131,7 @@ Ziyaretçiden kulüp başkanına kadar her satır, bir öncekinin yetkilerini de
 | **Kulüp başkanı** | Üye kabul eder veya çıkarır, kulüp içi rolleri dağıtır, başkanlığı devreder |
 | **Akademik danışman** | Danışmanı olduğu kulüplerin başvuru ve etkinliklerine ilk onayı verir, kulüp adına mekân ister |
 | **SKS yetkilisi** | Son onayı verir, salonları ve ekipmanı yönetir, genel duyuru yayınlar, kullanıcıları yönetir, denetim kaydını görür |
+| **Süper admin** | SKS yetkilerinin tamamını taşır. Hesap açar, siler ve şifre verir, SKS hesaplarını da yönetir, bütün kayıtları düzeltir. Kendi hesabını kapatamaz, rolünü düşüremez |
 
 Madde madde yetki matrisi [SRS belgesinin](SRS_RAPORU_v1.1.md) 2.3 bölümündedir.
 
@@ -151,7 +153,7 @@ flowchart LR
   T["Tarayıcı<br/>React 19, Tailwind CSS 4"]
   subgraph N["Next.js 16"]
     P["Sayfalar<br/>App Router"]
-    A["API uçları<br/>yoklama, PDF, takvim, bildirim"]
+    A["API uçları<br/>yoklama, PDF, takvim, bildirim, hesap"]
   end
   subgraph S["Supabase"]
     G["Auth<br/>kurumsal e-posta"]
@@ -169,6 +171,7 @@ flowchart LR
   T --> O
   P --> R
   A --> F
+  A --> G
   R --> D
   F --> D
   D --> L
@@ -178,7 +181,7 @@ flowchart LR
 - **Yazma tek yoldan geçer.** İstemci tablolara doğrudan yazamaz. Rolü ve iş kuralını veritabanı fonksiyonu kendi içinde denetler.
 - **Okuma satır satır süzülür.** 24 tablonun tamamında RLS açıktır. Rol, oturum belirtecinden değil güncel tablodan okunur.
 - **Kurallar veritabanında durur.** Salon çakışmasını `EXCLUDE USING gist` kısıtı, kontenjan aşımını satır kilidi engeller.
-- **Gizli anahtarlar dışarı çıkmaz.** Karekod ve belge imza anahtarı API'ye kapalı şemadadır. Sunucu uçları kullanıcının kendi oturumuyla çalışır, servis anahtarı kullanmaz.
+- **Gizli anahtarlar dışarı çıkmaz.** Karekod ve belge imza anahtarı API'ye kapalı şemadadır. Sunucu uçları kullanıcının kendi oturumuyla çalışır. Servis anahtarını yalnızca hesap açma ve şifre verme ucu, veritabanı süper admin yetkisini onayladıktan sonra kullanır; anahtar tarayıcıya gönderilmez.
 - **Kişisel veri azaltılır.** E-postalar herkese açık sayfalarda yer almaz, girişsiz ziyaretçi öğrenci adlarını kısaltılmış görür.
 - **Eksik çeviri yayına çıkmaz.** Sözlükte olmayan arayüz metni derleme hatası verir.
 
@@ -191,7 +194,7 @@ src/app/
   advisor, admin, me, statistics, …
   components/    ortak parçalar (AppShell: oturum ve veri, prefs: tema ve dil, ui: düğme, kart, pencere)
   lib/           Supabase çağrıları, zod şemaları, çeviri sözlüğü, dışa aktarım
-  api/           attendance (yoklama), reports (PDF), calendar (takvim), push (bildirim)
+  api/           attendance (yoklama), reports (PDF), calendar (takvim), push (bildirim), admin (hesap)
 public/sw.js     tarayıcı bildirimlerini gösteren service worker
 supabase_schema.sql       tablolar, RLS kuralları, fonksiyonlar, depolama
 seed_data.example.sql     demo verisi
@@ -214,7 +217,8 @@ SRS_RAPORU_v1.1.md        yazılım gereksinim belgesi
 | `/panel` | Kulüp takvimi, etkinlikler, görevler, kadro, karar defteri | Kulüp kadrosu |
 | `/reservations` | Salon doluluğu, ekipman stoku, rezervasyon talebi | Komite başkanı ve üstü, danışman, SKS |
 | `/advisor` | Danışman onayları ve kulüpleri | Akademik danışman |
-| `/admin` | Son onaylar, mekân ve stok, zimmet, kullanıcılar, raporlar, denetim kaydı | SKS |
+| `/admin` | Son onaylar, mekân ve stok, zimmet, kullanıcılar, raporlar, denetim kaydı | SKS, süper admin |
+| `/admin?t=system` | Sistem yönetimi: hesaplar, şifreler ve bütün kayıtlar | Süper admin |
 
 </details>
 
@@ -256,15 +260,21 @@ npm run dev
 Portal <http://localhost:3000> adresinde açılır.
 
 <details>
-<summary><b>Demo verisi olmadan ilk SKS yetkilisi</b></summary>
+<summary><b>İlk süper admin</b></summary>
 
 Portala okul e-postasıyla kayıt olun, ardından SQL Editor'da çalıştırın:
 
 ```sql
-update public.profiles set global_role = 'sks_admin' where email = 'ADRESINIZ@kocaelisaglik.edu.tr';
+update public.profiles set global_role = 'super_admin' where email = 'ADRESINIZ@kocaelisaglik.edu.tr';
 ```
 
-Öteki kullanıcıların rolü bundan sonra SKS panelindeki "Kullanıcılar" sekmesinden değiştirilir.
+SKS yetkilileri, danışmanlar ve öteki hesaplar bundan sonra SKS panelindeki "Sistem yönetimi" sekmesinden açılır. Hesap açmak ve şifre vermek için `.env.local` dosyasına Supabase'in servis anahtarını da ekleyin (Project Settings > API Keys):
+
+```bash
+SUPABASE_SERVICE_ROLE_KEY=GIZLI_ANAHTAR
+```
+
+Bu anahtar bütün yetki kurallarını aşar. Depoya göndermeyin ve adının başına `NEXT_PUBLIC_` yazmayın.
 
 </details>
 
@@ -279,6 +289,7 @@ Bildirim anahtarları yoksa portal çalışır, yalnızca tarayıcı bildirimi k
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Üretilen anahtar çifti |
 | `VAPID_SUBJECT` | `mailto:` ile başlayan iletişim adresi |
 | `PUSH_DISPATCH_SECRET` | Kendi seçtiğiniz uzun, rastgele değer |
+| `SUPABASE_SERVICE_ROLE_KEY` | Süper adminin hesap açması ve şifre vermesi için; yalnızca sunucuda durur |
 
 `PUSH_DISPATCH_SECRET` değerini veritabanına da yazın:
 
@@ -303,7 +314,7 @@ Kamera ve tarayıcı bildirimi HTTPS veya localhost ister.
 
 ## English
 
-**KOSTÜ Base** is a management portal for student clubs and campus events at Kocaeli Health and Technology University (KOSTÜ), Türkiye. It covers club applications, two-step event approval by the academic advisor and the Health, Culture and Sports office (SKS), event registration with shuttle seats and waiting lists, attendance with a QR code that changes every 20 seconds, PDF certificates that anyone can verify, and room and equipment booking.
+**KOSTÜ Base** is a management portal for student clubs and campus events at Kocaeli Health and Technology University (KOSTÜ), Türkiye. It covers club applications, two-step event approval by the academic advisor and the Health, Culture and Sports office (SKS), event registration with shuttle seats and waiting lists, attendance with a QR code that changes every 20 seconds, PDF certificates that anyone can verify, and room and equipment booking. A super admin can create accounts, set passwords and edit or delete any record from the panel.
 
 The interface is available in Turkish, Azerbaijani, English and Russian, in light and dark themes. It is built with Next.js 16, React 19, TypeScript, Tailwind CSS 4 and Supabase. Clients never write to tables directly: every write goes through a database function that checks the caller's role, and row level security filters every read.
 

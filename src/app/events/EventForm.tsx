@@ -14,8 +14,27 @@ import { FileButton, FileInput, useForm } from "../components/forms";
 import { VideoFields } from "../components/video";
 import type { Ev } from "../components/forms";
 
-/** event: düzeltilen talep. copy: yeni talebin bilgileri bu etkinlikten gelir, tarih ve afiş yeniden seçilir. */
-export function EventForm({ clubId, event, copy, day, onClose }: { clubId: number; event?: EventItem; copy?: EventItem; day?: Date; onClose: () => void }) {
+const LIVE = ["PENDING_ADVISOR", "PENDING_SKS", "APPROVED"];
+
+/**
+ * event: düzeltilen talep. copy: yeni talebin bilgileri bu etkinlikten gelir, tarih ve afiş yeniden seçilir.
+ * direct: süper admin, etkinliği onaya göndermeden ve aşamasını değiştirmeden düzeltir.
+ */
+export function EventForm({
+  clubId,
+  event,
+  copy,
+  day,
+  direct,
+  onClose,
+}: {
+  clubId: number;
+  event?: EventItem;
+  copy?: EventItem;
+  day?: Date;
+  direct?: boolean;
+  onClose: () => void;
+}) {
   const from = event ?? copy;
   const { data, isSks } = useApp();
   const { busy, err, submit } = useForm();
@@ -50,54 +69,58 @@ export function EventForm({ clubId, event, copy, day, onClose }: { clubId: numbe
   }));
   const set = (k: keyof typeof f) => (e: Ev) => setF((p) => ({ ...p, [k]: e.target.value }));
   const committees = data.committees.filter((c) => c.club_id === clubId);
-  const note = event && notesOf(event, data.reviews)[0]?.note;
+  const note = event && !direct && notesOf(event, data.reviews)[0]?.note;
   // Dönüş servisi etkinlikten önce kalkamaz; bitiş ileri alınınca saat de taşınır
   const setEnd = (e: Ev) => setF((p) => ({ ...p, end: e.target.value, ret_time: p.ret_time < e.target.value ? e.target.value : p.ret_time }));
   const venue = f.mode === "Online" ? undefined : data.venues.find((v) => v.id === Number(f.venue_id));
-  const earliest = isSks ? defaultLocal(0, new Date().getHours()) : defaultLocal(2, 0);
+  const earliest = direct ? undefined : isSks ? defaultLocal(0, new Date().getHours()) : defaultLocal(2, 0);
 
   // Kulübün onaylı salon rezervasyonuyla başka onaylı etkinliğin çakışması kullanıcıya önceden gösterilir
   const s = f.start ? new Date(f.start).getTime() : 0;
   const e = f.end ? new Date(f.end).getTime() : 0;
+  const own = event ? data.reservations.filter((r) => r.event_id === event.id).map((r) => r.id) : []; // etkinliğin kendi salonu çakışma sayılmaz
   const busyVenue =
-    venue && data.board.find((b) => b.venue_id === venue.id && b.status === "APPROVED" && new Date(b.start_time).getTime() < e && new Date(b.end_time).getTime() > s);
+    venue &&
+    data.board.find((b) => b.venue_id === venue.id && b.status === "APPROVED" && !own.includes(b.id) && new Date(b.start_time).getTime() < e && new Date(b.end_time).getTime() > s);
   const sameDay =
     f.start &&
-    data.events.find(
-      (x) => x.club_id === clubId && x.id !== event?.id && ["PENDING_ADVISOR", "PENDING_SKS", "APPROVED"].includes(x.status) && istDay(x.start_time) === f.start.slice(0, 10),
-    );
+    (!direct || LIVE.includes(event!.status)) &&
+    data.events.find((x) => x.club_id === clubId && x.id !== event?.id && LIVE.includes(x.status) && istDay(x.start_time) === f.start.slice(0, 10));
   const overlaps = data.events.filter((x) => x.id !== event?.id && x.status === "APPROVED" && new Date(x.start_time).getTime() < e && new Date(x.end_time).getTime() > s);
 
-  const save = () =>
-    api.saveEvent(
-      event?.id ?? null,
-      clubId,
-      parse(eventSchema, {
-        title: f.title,
-        description: f.description,
-        category: f.category,
-        mode: f.mode,
-        committee_id: f.committee_id ? Number(f.committee_id) : null,
-        start: localToIso(f.start) ?? "",
-        end: localToIso(f.end) ?? "",
-        location: venue?.name ?? f.location,
-        venue_id: venue?.id ?? null,
-        quota: Number(f.quota),
-        poster_url: f.poster_url,
-        sq_out: f.out ? Number(f.sq_out) : 0,
-        out_point: f.out ? f.out_point : "",
-        out_arrival: f.out ? f.out_arrival : "",
-        out_time: f.out ? localToIso(f.out_time) : null,
-        sq_ret: f.ret ? Number(f.sq_ret) : 0,
-        ret_departure: f.ret ? f.ret_departure : "",
-        ret_point: f.ret ? f.ret_point : "",
-        ret_time: f.ret ? localToIso(f.ret_time) : null,
-      }),
-    );
+  const save = () => {
+    const p = parse(eventSchema, {
+      title: f.title,
+      description: f.description,
+      category: f.category,
+      mode: f.mode,
+      committee_id: f.committee_id ? Number(f.committee_id) : null,
+      start: localToIso(f.start) ?? "",
+      end: localToIso(f.end) ?? "",
+      location: venue?.name ?? f.location,
+      venue_id: venue?.id ?? null,
+      quota: Number(f.quota),
+      poster_url: f.poster_url,
+      sq_out: f.out ? Number(f.sq_out) : 0,
+      out_point: f.out ? f.out_point : "",
+      out_arrival: f.out ? f.out_arrival : "",
+      out_time: f.out ? localToIso(f.out_time) : null,
+      sq_ret: f.ret ? Number(f.sq_ret) : 0,
+      ret_departure: f.ret ? f.ret_departure : "",
+      ret_point: f.ret ? f.ret_point : "",
+      ret_time: f.ret ? localToIso(f.ret_time) : null,
+    });
+    return direct ? api.superSaveEvent(event!.id, p) : api.saveEvent(event?.id ?? null, clubId, p);
+  };
 
   return (
-    <Modal open onClose={onClose} size="lg" title={event ? tr("Etkinliği düzelt ve yeniden gönder") : tr("Etkinlik talebi oluştur")}>
-      <form onSubmit={submit(save, tr("Etkinlik danışman onayına gönderildi."), onClose)} className="space-y-4">
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title={direct ? tr("Etkinliği düzenle: {title}", { title: event!.title }) : event ? tr("Etkinliği düzelt ve yeniden gönder") : tr("Etkinlik talebi oluştur")}
+    >
+      <form onSubmit={submit(save, direct ? tr("Etkinlik güncellendi.") : tr("Etkinlik danışman onayına gönderildi."), onClose)} className="space-y-4">
         <ErrorBox>{err}</ErrorBox>
         {note && <p className="rounded-lg bg-vio-bg px-3 py-2 text-sm text-vio">{tr("Revizyon notu: {x}", { x: note })}</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -220,7 +243,7 @@ export function EventForm({ clubId, event, copy, day, onClose }: { clubId: numbe
           )}
         </fieldset>
         <Button type="submit" className="w-full" disabled={busy}>
-          {tr("Danışman onayına gönder")}
+          {direct ? tr("Kaydet") : tr("Danışman onayına gönder")}
         </Button>
       </form>
     </Modal>

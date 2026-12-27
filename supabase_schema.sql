@@ -71,9 +71,12 @@ end $$;
 do $$ begin
   if not exists (select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace
                  where t.typname = 'global_role' and n.nspname = 'public') then
-    create type public.global_role as enum ('student', 'academic_advisor', 'sks_admin');
+    create type public.global_role as enum ('student', 'academic_advisor', 'sks_admin', 'super_admin');
   end if;
 end $$;
+-- v1.5: süper admin. Var olan türe eklenen değer aynı işlem içinde kullanılamaz; bu yüzden aşağıdaki
+-- fonksiyonlar bu rolü metin olarak karşılaştırır (global_role::text).
+alter type public.global_role add value if not exists 'super_admin';
 
 -- Kurumsal roller profiles.global_role'da; kulüp içi roller (club_president,
 -- committee_head, committee_member ...) club_members.role'dadır.
@@ -491,6 +494,17 @@ insert into private.app_secrets (key, value)
 -- Hatırlatmaların son çalışma zamanı
 create table if not exists private.app_state (key text primary key, at timestamptz not null);
 
+-- Süper adminin açtığı hesabın adı ve rolü burada bekler; hesap oluşunca kayıt tetikleyicisi satırı tüketir.
+-- Rol, kayıt olan kişinin değiştirebildiği bir alandan okunmaz; tek kullanımlık anahtarı bilmeyen kendine rol veremez.
+create table if not exists private.new_accounts (
+  email      text primary key,
+  full_name  text not null,
+  role       text not null,
+  ticket     uuid not null default gen_random_uuid(),
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+
 create index if not exists events_club_idx    on public.events (club_id);
 create index if not exists events_status_idx  on public.events (status, start_time);
 create index if not exists reg_event_idx      on public.event_registrations (event_id, status);
@@ -514,10 +528,17 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles where id = (select auth.uid()) and closed_at is not null);
 $$;
 
+-- Süper admin, SKS yetkilisinin bütün yetkilerini taşır
 create or replace function public.is_sks()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles
-                 where id = (select auth.uid()) and global_role = 'sks_admin' and closed_at is null);
+                 where id = (select auth.uid()) and global_role::text in ('sks_admin','super_admin') and closed_at is null);
+$$;
+
+create or replace function public.is_super()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles
+                 where id = (select auth.uid()) and global_role::text = 'super_admin' and closed_at is null);
 $$;
 
 create or replace function public.my_club_role(p_club_id bigint)
@@ -553,7 +574,7 @@ $$;
 create or replace function public.can_use_reservations()
 returns boolean language sql stable security definer set search_path = '' as $$
   select not public._account_closed() and (
-      exists (select 1 from public.profiles where id = (select auth.uid()) and global_role in ('sks_admin','academic_advisor'))
+      exists (select 1 from public.profiles where id = (select auth.uid()) and global_role::text in ('sks_admin','super_admin','academic_advisor'))
       or exists (select 1 from public.club_members where user_id = (select auth.uid()) and status = 'ACTIVE'
                  and role in ('president','vice_president','committee_head'))
       or exists (select 1 from public.clubs where advisor_id = (select auth.uid())));
@@ -613,7 +634,7 @@ $$;
 create or replace function public._notify_sks(p_title text, p_body text, p_link text)
 returns void language sql security definer set search_path = '' as $$
   insert into public.notifications (user_id, title, body, link)
-  select id, p_title, p_body, p_link from public.profiles where global_role = 'sks_admin';
+  select id, p_title, p_body, p_link from public.profiles where global_role::text in ('sks_admin','super_admin');
 $$;
 
 -- Kararı talebi açana, kulüp başkanına ve yardımcısına bildirir. Not yalnızca okumaya yetkili olana yazılır:
@@ -629,7 +650,7 @@ returns void language sql security definer set search_path = '' as $$
     select user_id as u, true as may_read from public.club_members
       where club_id = p_club and status = 'ACTIVE' and role in ('president','vice_president')
     union all
-    select p_by, exists (select 1 from public.profiles where id = p_by and global_role = 'sks_admin')
+    select p_by, exists (select 1 from public.profiles where id = p_by and global_role::text in ('sks_admin','super_admin'))
               or exists (select 1 from public.clubs where id = p_club and advisor_id = p_by)
   ) x
   where x.u is not null and x.u is distinct from (select auth.uid())
@@ -681,9 +702,20 @@ declare
   v_local text := split_part(new.email, '@', 1);
   v_no text;
   v_student boolean := split_part(new.email, '@', 1) ~ '^[0-9]{9}$' or new.email ~* '@ogrenci\.';
+  a private.new_accounts;
 begin
   if new.email !~* '^[^@\s]+@(ogrenci\.)?kocaelisaglik\.edu\.tr$' then
     raise exception 'Yalnızca @kocaelisaglik.edu.tr ve @ogrenci.kocaelisaglik.edu.tr e-postaları kabul edilir.';
+  end if;
+  -- Süper adminin açtığı hesap: ad ve rol hazırlanan satırdan alınır, öğrenci bilgileri istenmez
+  delete from private.new_accounts where email = lower(new.email) and ticket::text = m->>'ticket' and created_at > now() - interval '10 minutes'
+    returning * into a;
+  if a.email is not null then
+    insert into public.profiles (id, email, full_name, student_no, global_role)
+    values (new.id, a.email, a.full_name, case when v_local ~ '^[0-9]{9}$' then v_local end, a.role::public.global_role);
+    insert into public.audit_log (actor_id, actor_name, action, target_type, target_id, detail)
+    values (a.created_by, (select full_name from public.profiles where id = a.created_by), 'account_create:' || a.role, 'profile', new.id::text, a.full_name || ' · ' || a.email);
+    return new;
   end if;
   -- Numaralı e-postada öğrenci no e-postadan alınır; başkasının numarası yazılamaz
   v_no := case when v_local ~ '^[0-9]{9}$' then v_local else nullif(trim(m->>'student_no'), '') end;
@@ -775,7 +807,9 @@ create view public.public_profiles as
               case when position(' ' in p.full_name) > 0
                    then ' ' || left(regexp_replace(p.full_name, '^.*\s', ''), 1) || '.' else '' end
     end as full_name,
-    p.avatar_color, p.global_role
+    p.avatar_color,
+    -- hangi hesabın süper admin olduğu herkese açık listede görünmez
+    case when p.global_role::text = 'super_admin' then 'sks_admin'::public.global_role else p.global_role end as global_role
   from public.profiles p;
 
 drop view if exists public.event_stats;
@@ -818,7 +852,9 @@ do $$ declare r record; begin
       'cancel_invite','delete_task','save_venue','save_equipment','equipment_availability','close_my_account',
       'save_push_subscription','delete_push_subscription','send_test_notification','take_push_queue','drop_push_endpoint',
       'mark_sks_message_read','tick','save_event_report','review_event_report','event_certificate','verify_certificate',
-      'cancel_approved_event','sks_set_officers','save_meeting','delete_meeting','sks_users','sks_set_account')
+      'cancel_approved_event','sks_set_officers','save_meeting','delete_meeting','sks_users','sks_set_account',
+      'super_prepare_account','super_save_user','super_password_reset','super_delete_user','super_save_club','super_save_event',
+      'super_save_announcement','super_set_video','super_delete','super_certificates','super_set_attendance')
   loop execute 'drop function ' || r.sig; end loop;
 end $$;
 drop table if exists public.attendance_tokens; -- imzalı (durumsuz) token modeline geçildi
@@ -1090,15 +1126,18 @@ $$;
 
 create function public.sks_set_role(p_identifier text, p_role text)
 returns void language plpgsql security definer set search_path = '' as $$
-declare v_id uuid;
+declare v public.profiles;
 begin
   if not public.is_sks() then raise exception 'Yalnızca SKS yetkilisi.'; end if;
-  if p_role not in ('student','academic_advisor','sks_admin') then raise exception 'Geçersiz rol.'; end if;
-  select id into v_id from public.profiles where student_no = trim(p_identifier) or lower(email) = lower(trim(p_identifier));
-  if v_id is null then raise exception 'Kullanıcı bulunamadı: %', p_identifier; end if;
-  if v_id = (select auth.uid()) then raise exception 'Kendi rolünüzü değiştiremezsiniz.'; end if;
-  update public.profiles set global_role = p_role::public.global_role where id = v_id;
-  perform public._log('role_set:' || p_role, 'profile', v_id::text, p_identifier);
+  if p_role not in ('student','academic_advisor','sks_admin','super_admin') then raise exception 'Geçersiz rol.'; end if;
+  select * into v from public.profiles where student_no = trim(p_identifier) or lower(email) = lower(trim(p_identifier));
+  if v.id is null then raise exception 'Kullanıcı bulunamadı: %', p_identifier; end if;
+  if v.id = (select auth.uid()) then raise exception 'Kendi rolünüzü değiştiremezsiniz.'; end if;
+  if 'super_admin' in (p_role, v.global_role::text) and not public.is_super() then
+    raise exception 'Süper admin hesabını ve rolünü yalnızca süper admin değiştirebilir.';
+  end if;
+  update public.profiles set global_role = p_role::public.global_role where id = v.id;
+  perform public._log('role_set:' || p_role, 'profile', v.id::text, p_identifier);
 end;
 $$;
 
@@ -1120,7 +1159,7 @@ begin
         where public._fold(concat_ws(' ', p.full_name, p.student_no, split_part(p.email, '@', 1), p.department)) not like '%' || w || '%')
   )
   select json_build_object('total', (select count(*) from found), 'rows', coalesce((select json_agg(x) from (
-    select f.id, f.full_name, f.email, f.student_no, f.department, f.class_level, f.global_role, f.avatar_color, f.created_at, f.closed_at, f.closed_reason,
+    select f.id, f.full_name, f.email, f.student_no, f.faculty, f.department, f.class_level, f.global_role, f.avatar_color, f.created_at, f.closed_at, f.closed_reason,
       (select coalesce(json_agg(k), '[]') from (
         select c.id, c.name, m.role from public.club_members m join public.clubs c on c.id = m.club_id where m.user_id = f.id and m.status = 'ACTIVE'
         union all
@@ -1140,6 +1179,9 @@ begin
   select * into v from public.profiles where id = p_user and email not like 'kapali-%' for update;
   if v.id is null then raise exception 'Kullanıcı bulunamadı: %', p_user; end if;
   if v.id = (select auth.uid()) then raise exception 'Kendi hesabınızı buradan kapatamazsınız.'; end if;
+  if v.global_role::text = 'super_admin' and not public.is_super() then
+    raise exception 'Süper admin hesabını ve rolünü yalnızca süper admin değiştirebilir.';
+  end if;
   if coalesce(p_open, v.closed_at is null) = (v.closed_at is null) then raise exception 'Hesap zaten bu durumda.'; end if;
   if not p_open and coalesce(length(v_reason), 0) < 5 then raise exception 'Kapatma nedeni en az 5 karakter olmalıdır.'; end if;
   update public.profiles set closed_at = case when not p_open then now() end, closed_reason = case when not p_open then v_reason end where id = v.id;
@@ -1406,10 +1448,31 @@ end;
 $$;
 
 -- --- İptal + yedek listeden otomatik terfi (FG-08/09) ---
+-- Yedek listenin ilk sırasındaki kişiyi asil listeye alır; yedekte kimse yoksa false döner
+create or replace function public._promote_next(ev public.events)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare nx public.event_registrations; v_no int; v_nr int; v_out boolean; v_ret boolean;
+begin
+  select * into nx from public.event_registrations
+    where event_id = ev.id and status = 'WAITLIST' order by id limit 1;
+  if nx.id is null then return false; end if;
+  select count(*) filter (where outbound_service), count(*) filter (where return_service) into v_no, v_nr
+    from public.event_registrations where event_id = ev.id and status = 'CONFIRMED';
+  v_out := nx.outbound_service and v_no < ev.service_quota_out;
+  v_ret := nx.return_service and v_nr < ev.service_quota_return;
+  update public.event_registrations set status = 'CONFIRMED', outbound_service = v_out, return_service = v_ret
+    where id = nx.id;
+  perform public._notify(nx.user_id, 'Asil listeye yükseldiniz', ev.title || ' etkinliğinde yeriniz açıldı.' ||
+    case when nx.outbound_service and not v_out then ' Gidiş servisi dolu olduğu için kendi imkânınızla gelmelisiniz.' else '' end ||
+    case when nx.return_service and not v_ret then ' Dönüş servisi dolu olduğu için kendi imkânınızla dönmelisiniz.' else '' end, '/events/' || ev.id);
+  perform public._log('waitlist_promote', 'event', ev.id::text, null);
+  return true;
+end;
+$$;
+
 create or replace function public._cancel_registration(p_event_id bigint, v_uid uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare ev public.events; me public.event_registrations;
-        nx public.event_registrations; v_no int; v_nr int; v_out boolean; v_ret boolean;
 begin
   select * into ev from public.events where id = p_event_id for update;
   select * into me from public.event_registrations where event_id = p_event_id and user_id = v_uid;
@@ -1418,22 +1481,7 @@ begin
   if me.attended or ev.start_time <= now() then raise exception 'Başlamış etkinliğin kaydı iptal edilemez.'; end if;
   update public.event_registrations set status = 'CANCELLED' where id = me.id;
 
-  if me.status = 'CONFIRMED' then
-    select * into nx from public.event_registrations
-      where event_id = p_event_id and status = 'WAITLIST' order by id limit 1;
-    if nx.id is not null then
-      select count(*) filter (where outbound_service), count(*) filter (where return_service) into v_no, v_nr
-        from public.event_registrations where event_id = p_event_id and status = 'CONFIRMED';
-      v_out := nx.outbound_service and v_no < ev.service_quota_out;
-      v_ret := nx.return_service and v_nr < ev.service_quota_return;
-      update public.event_registrations set status = 'CONFIRMED', outbound_service = v_out, return_service = v_ret
-        where id = nx.id;
-      perform public._notify(nx.user_id, 'Asil listeye yükseldiniz', ev.title || ' etkinliğinde yeriniz açıldı.' ||
-        case when nx.outbound_service and not v_out then ' Gidiş servisi dolu olduğu için kendi imkânınızla gelmelisiniz.' else '' end ||
-        case when nx.return_service and not v_ret then ' Dönüş servisi dolu olduğu için kendi imkânınızla dönmelisiniz.' else '' end, '/events/' || ev.id);
-      perform public._log('waitlist_promote', 'event', p_event_id::text, null);
-    end if;
-  end if;
+  if me.status = 'CONFIRMED' then perform public._promote_next(ev); end if;
   perform public._log('rsvp_cancel', 'event', p_event_id::text, null);
 end;
 $$;
@@ -2227,20 +2275,20 @@ begin
     select case e.status when 'PENDING_ADVISOR' then c.advisor_id else s.id end, 'wait:event:' || e.id || ':' || e.status, 'Talep üç gündür onayınızı bekliyor', c.name || ' · ' || e.title,
         case e.status when 'PENDING_ADVISOR' then '/advisor' else '/admin?t=requests' end
       from public.events e join public.clubs c on c.id = e.club_id
-      left join public.profiles s on e.status = 'PENDING_SKS' and s.global_role = 'sks_admin'
+      left join public.profiles s on e.status = 'PENDING_SKS' and s.global_role::text in ('sks_admin','super_admin')
       where e.status in ('PENDING_ADVISOR','PENDING_SKS') and e.start_time > now()
         and greatest(e.created_at, (select max(v.created_at) from public.event_reviews v where v.event_id = e.id)) < now() - interval '3 days'
     union all
     select case c.status when 'PENDING_ADVISOR' then c.advisor_id else s.id end, 'wait:club:' || c.id || ':' || c.status, 'Talep üç gündür onayınızı bekliyor', c.name,
         case c.status when 'PENDING_ADVISOR' then '/advisor' else '/admin?t=requests' end
-      from public.clubs c left join public.profiles s on c.status = 'PENDING_SKS' and s.global_role = 'sks_admin'
+      from public.clubs c left join public.profiles s on c.status = 'PENDING_SKS' and s.global_role::text in ('sks_admin','super_admin')
       where c.status in ('PENDING_ADVISOR','PENDING_SKS') and c.created_at < now() - interval '3 days'
     union all
     select x.u, 'custody:' || q.id, 'Ekipman iadesi gecikti', i.name || ' ×' || q.qty, '/reservations'
       from public.reservation_equipment q join public.reservations r on r.id = q.reservation_id join public.equipment i on i.id = q.equipment_id
       cross join lateral (select r.requested_by as u
         union select user_id from public.club_members where club_id = r.club_id and status = 'ACTIVE' and role in ('president','vice_president')
-        union select id from public.profiles where global_role = 'sks_admin') x
+        union select id from public.profiles where global_role::text in ('sks_admin','super_admin')) x
       where q.custody_status = 'DELIVERED' and r.end_time < now()
     union all
     select m.user_id, 'report:' || l.id || case when l.overdue then ':late' else '' end,
@@ -2276,6 +2324,425 @@ do $$ begin
     execute $job$ select cron.schedule('kostu-base-hatirlatma', '*/15 * * * *', 'select public._run_reminders()') $job$;
   end if;
 end $$;
+
+-- =====================================================================
+-- 5b. SÜPER ADMİN (FG-28) — sistem yönetimi
+-- Her fonksiyon is_super() ile açılır ve denetim kaydına yazılır. Hesap açma ve şifre atama Supabase Auth'un
+-- yönetici ucunu gerektirir: sunucudaki /api/admin/users önce buradaki denetimi, sonra o ucu çağırır.
+-- =====================================================================
+create function public.super_prepare_account(p_email text, p_full_name text, p_role text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_mail text := lower(trim(coalesce(p_email, ''))); v_no text; v_ticket uuid;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  if v_mail !~ '^[^@\s]+@(ogrenci\.)?kocaelisaglik\.edu\.tr$' then
+    raise exception 'Yalnızca @kocaelisaglik.edu.tr ve @ogrenci.kocaelisaglik.edu.tr e-postaları kabul edilir.';
+  end if;
+  if length(trim(coalesce(p_full_name, ''))) < 3 then raise exception 'Ad soyad zorunludur.'; end if;
+  if coalesce(p_role, '') not in ('student','academic_advisor','sks_admin','super_admin') then raise exception 'Geçersiz rol.'; end if;
+  v_no := substring(v_mail from '^([0-9]{9})@');
+  if exists (select 1 from auth.users where lower(email) = v_mail)
+     or exists (select 1 from public.profiles where email = v_mail or student_no = v_no) then
+    raise exception 'Bu e-posta veya öğrenci numarasıyla açılmış bir hesap var.';
+  end if;
+  delete from private.new_accounts where created_at < now() - interval '10 minutes';
+  insert into private.new_accounts (email, full_name, role, created_by) values (v_mail, trim(p_full_name), p_role, (select auth.uid()))
+  on conflict (email) do update set full_name = excluded.full_name, role = excluded.role, created_by = excluded.created_by,
+    ticket = gen_random_uuid(), created_at = now()
+  returning ticket into v_ticket;
+  return v_ticket;
+end;
+$$;
+
+-- Ad ve birim bilgileri; katılım belgesindeki ad da buradan gelir. Giriş e-postası ve e-postadan gelen numara değişmez.
+create function public.super_save_user(p_user uuid, p jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v public.profiles; v_name text := trim(coalesce(p->>'full_name', '')); v_no text := nullif(trim(p->>'student_no'), '');
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select * into v from public.profiles where id = p_user and email not like 'kapali-%' for update;
+  if v.id is null then raise exception 'Kullanıcı bulunamadı: %', p_user; end if;
+  if length(v_name) < 3 then raise exception 'Ad soyad zorunludur.'; end if;
+  if split_part(v.email, '@', 1) ~ '^[0-9]{9}$' then v_no := v.student_no; end if;
+  if v_no !~ '^[0-9]{9}$' then raise exception 'Öğrenci numarası 9 haneli olmalıdır.'; end if;
+  if exists (select 1 from public.profiles where student_no = v_no and id <> v.id) then
+    raise exception 'Bu öğrenci numarası başka bir hesapta kayıtlı.';
+  end if;
+  update public.profiles set full_name = v_name, student_no = v_no, faculty = nullif(trim(p->>'faculty'), ''),
+    department = nullif(trim(p->>'department'), ''), class_level = nullif(trim(p->>'class_level'), '') where id = v.id;
+  update public.clubs set advisor_name = v_name where advisor_id = v.id;
+  perform public._log('account_edit', 'profile', v.id::text, case when v_name = v.full_name then v_name else v.full_name || ' → ' || v_name end);
+end;
+$$;
+
+-- Önce p_done = false ile yetki ve hedef denetlenir; şifre atanınca p_done = true ile açık oturumlar kapanır ve kayıt düşülür
+create function public.super_password_reset(p_user uuid, p_done boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v public.profiles;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select * into v from public.profiles where id = p_user and email not like 'kapali-%';
+  if v.id is null then raise exception 'Kullanıcı bulunamadı: %', p_user; end if;
+  if v.id = (select auth.uid()) then raise exception 'Kendi şifrenizi Profilim sayfasından değiştirin.'; end if;
+  if p_done then
+    delete from auth.sessions where user_id = v.id;
+    perform public._log('password_set', 'profile', v.id::text, v.full_name);
+  end if;
+end;
+$$;
+
+-- Kalıcı silme. Kişinin kayıtları, yorumları ve katılım belgeleri de gider; saklanması gerekiyorsa hesap kapatılır (sks_set_account).
+create function public.super_delete_user(p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v public.profiles; v_clubs text; r record;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select * into v from public.profiles where id = p_user for update;
+  if v.id is null then raise exception 'Kullanıcı bulunamadı: %', p_user; end if;
+  if v.id = (select auth.uid()) then raise exception 'Kendi hesabınızı silemezsiniz.'; end if;
+  select string_agg(name, ', ' order by name) into v_clubs from public.clubs
+    where status in ('ACTIVE','CLOSED') and v.id in (president_id, advisor_id);
+  if v_clubs is not null then
+    raise exception 'Önce bu kulüplere yeni başkan veya danışman atayın ya da kulüpleri silin: %', v_clubs;
+  end if;
+  -- Gelecek etkinliklerdeki yeri yedek listeye açılır
+  for r in select g.event_id from public.event_registrations g join public.events e on e.id = g.event_id
+           where g.user_id = v.id and g.status <> 'CANCELLED' and not g.attended and e.status = 'APPROVED' and e.start_time > now() loop
+    perform public._cancel_registration(r.event_id, v.id);
+  end loop;
+  -- Kendi başvurusu düşer; danışman olarak seçildiği başvuru, yeni danışman seçilsin diye kurucusuna döner
+  update public.clubs set status = 'REJECTED', review_note = 'Başvuru sahibinin hesabı silindi.'
+    where founder_id = v.id and status in ('PENDING_ADVISOR','PENDING_SKS','REVISION');
+  for r in update public.clubs set status = 'REVISION', review_note = 'Seçilen danışmanın hesabı silindi. Yeni bir danışman seçin.'
+           where advisor_id = v.id and status in ('PENDING_ADVISOR','PENDING_SKS') returning name, founder_id, review_note loop
+    perform public._notify(r.founder_id, 'Kulüp başvurunuz: SKS kararı', r.name || ' için revizyon istendi: ' || r.review_note, '/clubs', 'SKS Daire Başkanlığı');
+  end loop;
+  update public.clubs set founder_id = null where founder_id = v.id;
+  update public.clubs set advisor_id = null, advisor_name = null where advisor_id = v.id;
+  delete from public.event_feedback where user_id = v.id;
+  delete from public.event_registrations where user_id = v.id;
+  delete from public.club_comments where user_id = v.id;
+  delete from public.club_members where user_id = v.id;
+  update public.audit_log set actor_name = 'Silinmiş hesap' where actor_id = v.id;
+  begin
+    delete from auth.users where id = v.id; -- profil, bildirimler ve abonelikler zincirleme gider
+  exception when foreign_key_violation then
+    raise exception 'Bu hesaba bağlı silinemeyen kayıtlar var. Bunun yerine hesabı kapatın.';
+  end;
+  perform public._log('account_delete', 'profile', v.id::text, v.full_name || ' · ' || v.email);
+end;
+$$;
+
+-- Kulübün adı, kategorisi, fakültesi ve kuruluş tarihi; kalan alanlar update_club kurallarıyla yazılır
+create function public.super_save_club(p_club_id bigint, p jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+declare c public.clubs; v_name text := trim(coalesce(p->>'name', '')); v_slug text;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select * into c from public.clubs where id = p_club_id for update;
+  if c.id is null then raise exception 'Kulüp bulunamadı.'; end if;
+  if length(v_name) < 3 then raise exception 'Kulüp adı en az 3 karakter olmalıdır.'; end if;
+  v_slug := case when v_name = c.name then c.slug else public._slug(v_name) end;
+  if exists (select 1 from public.clubs where slug = v_slug and id <> c.id) then raise exception 'Bu adla bir kulüp zaten var.'; end if;
+  update public.clubs set name = v_name, slug = v_slug, category = coalesce(nullif(p->>'category', ''), category),
+    faculty = nullif(p->>'faculty', ''), founded_on = nullif(p->>'founded_on', '')::date where id = c.id;
+  if v_name <> c.name then perform public._log('club_rename', 'club', c.id::text, c.name || ' → ' || v_name); end if;
+  perform public.update_club(p_club_id, p);
+end;
+$$;
+
+-- Her durumdaki etkinliği, onay aşamasını değiştirmeden düzenler. Kulübün formundaki alan kuralları geçerlidir;
+-- geçmiş tarih ve iki gün kuralı aranmaz. Bağlı salon ve ekipman ayırmaları etkinlikle birlikte taşınır.
+create function public.super_save_event(p_id bigint, p jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  o public.events; n public.events; r record; x record; v_ids bigint[]; v_n int; v_no int; v_nr int;
+  v_com bigint := (p->>'committee_id')::bigint; v_venue bigint := (p->>'venue_id')::bigint; v_loc text := p->>'location';
+  v_start timestamptz := (p->>'start')::timestamptz; v_end timestamptz := (p->>'end')::timestamptz;
+  v_so int := greatest(coalesce((p->>'sq_out')::int, 0), 0); v_sr int := greatest(coalesce((p->>'sq_ret')::int, 0), 0);
+  v_ot timestamptz := (p->>'out_time')::timestamptz; v_rt timestamptz := (p->>'ret_time')::timestamptz;
+  v_day date := ((p->>'start')::timestamptz at time zone 'Europe/Istanbul')::date;
+  v_from timestamptz; v_to timestamptz; v_at bigint; v_moved boolean;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select * into o from public.events where id = p_id for update;
+  if o.id is null then raise exception 'Kayıt bulunamadı. Sayfayı yenileyin.'; end if;
+  if length(trim(coalesce(p->>'title', ''))) < 3 then raise exception 'Etkinlik başlığı en az 3 karakter olmalıdır.'; end if;
+  if v_start is null or v_end is null or v_end <= v_start then raise exception 'Bitiş saati başlangıçtan sonra olmalıdır.'; end if;
+  if v_day <> (o.start_time at time zone 'Europe/Istanbul')::date and o.status in ('PENDING_ADVISOR','PENDING_SKS','APPROVED')
+     and exists (select 1 from public.events where club_id = o.club_id and id <> o.id and status in ('PENDING_ADVISOR','PENDING_SKS','APPROVED')
+                 and (start_time at time zone 'Europe/Istanbul')::date = v_day) then
+    raise exception 'Kulübünüzün bu tarihte zaten bir etkinliği var. Aynı güne tek etkinlik açılabilir.';
+  end if;
+  v_moved := (v_start, v_end, v_venue) is distinct from (o.start_time, o.end_time, o.venue_id);
+  if v_venue is not null then
+    select name into v_loc from public.venues where id = v_venue;
+    if v_loc is null then raise exception 'Salon bulunamadı.'; end if;
+    if v_moved and v_end > now() and exists (select 1 from public.reservations where venue_id = v_venue and status = 'APPROVED'
+         and event_id is distinct from o.id and tstzrange(start_time, end_time, '[)') && tstzrange(v_start, v_end, '[)')) then
+      raise exception '% seçilen saatte dolu.', v_loc;
+    end if;
+  end if;
+  if coalesce((p->>'quota')::int, 0) < 1 then raise exception 'Kontenjan en az 1 olmalıdır.'; end if;
+  if v_com is not null and not exists (select 1 from public.committees where id = v_com and club_id = o.club_id) then
+    raise exception 'Komite bu kulübe ait değil.';
+  end if;
+  if v_so > 0 and (coalesce(p->>'out_point', '') = '' or coalesce(p->>'out_arrival', '') = '' or v_ot is null or v_ot > v_start) then
+    raise exception 'Gidiş servisi için kalkış/varış noktası ve etkinlikten önce bir saat girilmelidir.';
+  end if;
+  if v_sr > 0 and (coalesce(p->>'ret_departure', '') = '' or coalesce(p->>'ret_point', '') = '' or v_rt is null or v_rt < v_end) then
+    raise exception 'Dönüş servisi için kalkış/bırakış noktası ve etkinlik bitişinden sonra bir saat girilmelidir.';
+  end if;
+  select count(*), count(*) filter (where outbound_service), count(*) filter (where return_service) into v_n, v_no, v_nr
+    from public.event_registrations where event_id = o.id and status = 'CONFIRMED';
+  if (p->>'quota')::int < least(v_n, o.quota) or v_so < least(v_no, o.service_quota_out) or v_sr < least(v_nr, o.service_quota_return) then
+    raise exception 'Kontenjan veya koltuk sayısı, kayıtlı kişi sayısının altına inemez.';
+  end if;
+
+  update public.events set title = trim(p->>'title'), description = p->>'description', committee_id = v_com,
+    category = coalesce(nullif(p->>'category', ''), 'Etkinlik'), mode = coalesce(nullif(p->>'mode', ''), 'Yüz yüze'),
+    start_time = v_start, end_time = v_end, location = v_loc, venue_id = v_venue, quota = (p->>'quota')::int,
+    outbound_point   = case when v_so > 0 then p->>'out_point' end,
+    outbound_arrival = case when v_so > 0 then p->>'out_arrival' end,
+    outbound_time    = case when v_so > 0 then v_ot end,
+    return_departure = case when v_sr > 0 then p->>'ret_departure' end,
+    return_point     = case when v_sr > 0 then p->>'ret_point' end,
+    return_time      = case when v_sr > 0 then v_rt end,
+    service_quota_out = v_so, service_quota_return = v_sr, poster_url = nullif(p->>'poster_url', '')
+  where id = o.id returning * into n;
+
+  if v_moved then
+    -- Aynı etkinliğin iki ayırması taşınırken birbirine çarpmasın diye onay önce kaldırılır, yeni saatte geri verilir
+    v_ids := array(select id from public.reservations where event_id = o.id and status = 'APPROVED');
+    update public.reservations set status = 'PENDING_SKS' where id = any (v_ids);
+    for r in select v.*, exists (select 1 from public.reservation_equipment q where q.reservation_id = v.id) as has_equipment
+             from public.reservations v where v.event_id = o.id and v.status <> 'REJECTED' order by v.id loop
+      v_from := r.start_time + (n.start_time - o.start_time);
+      v_to := r.end_time + case when r.start_time <= o.start_time and r.end_time >= o.end_time then n.end_time - o.end_time else n.start_time - o.start_time end;
+      v_at := case when r.venue_id = o.venue_id then n.venue_id else r.venue_id end;
+      if v_at is null and not r.has_equipment then
+        update public.reservations set status = 'REJECTED', note = 'Etkinliğin salonu değişti' where id = r.id;
+        continue;
+      end if;
+      if r.id = any (v_ids) and v_to > now() then
+        for x in select e.name, q.qty, public._equipment_free(e.id, v_from, v_to, r.id) as free from public.reservation_equipment q
+                 join public.equipment e on e.id = q.equipment_id where q.reservation_id = r.id and q.custody_status <> 'RETURNED' loop
+          if x.free < x.qty then raise exception 'Stok yetersiz: % (bu saatte boşta %)', x.name, greatest(x.free, 0); end if;
+        end loop;
+      end if;
+      begin
+        update public.reservations set start_time = v_from, end_time = v_to, venue_id = v_at,
+          status = case when r.id = any (v_ids) then 'APPROVED' else r.status end where id = r.id;
+      exception when exclusion_violation then
+        raise exception '% seçilen saatte dolu.', (select name from public.venues where id = v_at);
+      end;
+    end loop;
+    -- Yayındaki etkinliğin yeni salonu da kilitlenir (FG-11)
+    if n.status = 'APPROVED' and n.end_time > now() and n.venue_id is not null and not exists (
+      select 1 from public.reservations where event_id = n.id and venue_id = n.venue_id and status <> 'REJECTED') then
+      insert into public.reservations (club_id, event_id, venue_id, requested_by, start_time, end_time, status)
+      values (n.club_id, n.id, n.venue_id, n.created_by, n.start_time, n.end_time, 'APPROVED');
+    end if;
+  end if;
+
+  if n.status = 'APPROVED' and n.start_time > now() then
+    loop -- büyüyen kontenjana yedek listeden sırayla alınır
+      select count(*) into v_n from public.event_registrations where event_id = n.id and status = 'CONFIRMED';
+      exit when v_n >= n.quota;
+      exit when not public._promote_next(n);
+    end loop;
+    if (n.start_time, n.end_time, n.location) is distinct from (o.start_time, o.end_time, o.location) then
+      insert into public.notifications (user_id, title, body, link, sender)
+      select distinct u, 'Etkinlik bilgisi değişti', n.title || ' · ' || to_char(n.start_time at time zone 'Europe/Istanbul', 'DD.MM.YYYY HH24:MI')
+        || coalesce(' · ' || nullif(n.location, ''), ''), '/events/' || n.id, 'SKS Daire Başkanlığı'
+      from (select user_id as u from public.event_registrations where event_id = n.id and status <> 'CANCELLED'
+            union select user_id from public.club_members where club_id = n.club_id and status = 'ACTIVE' and role in ('president','vice_president','committee_head')
+            union select advisor_id from public.clubs where id = n.club_id) y where u is not null;
+      -- İleri alınan etkinliğin "bir günden az kaldı" hatırlatması yeni tarihinde yeniden gider
+      update public.notifications set remind_key = null where remind_key = 'event:' || n.id and n.start_time > now() + interval '24 hours';
+    end if;
+  end if;
+  perform public._log('event_edit', 'event', n.id::text, case when n.title = o.title then n.title else o.title || ' → ' || n.title end);
+end;
+$$;
+
+create function public.super_save_announcement(p_id bigint, p_title text, p_body text, p_pinned boolean, p_expires date, p_image text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare a public.announcements;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select * into a from public.announcements where id = p_id for update;
+  if a.id is null then raise exception 'Kayıt bulunamadı. Sayfayı yenileyin.'; end if;
+  if coalesce(trim(p_title), '') = '' then raise exception 'Başlık zorunludur.'; end if;
+  if p_expires < current_date and p_expires is distinct from a.expires_at then raise exception 'Bitiş tarihi geçmiş olamaz.'; end if;
+  if p_image !~ '^(https://|/images/)' then raise exception 'Geçersiz görsel adresi.'; end if;
+  update public.announcements set title = trim(p_title), body = p_body, pinned = coalesce(p_pinned, false), expires_at = p_expires, image_url = p_image
+    where id = a.id;
+  perform public._log('announcement_edit', 'announcement', a.id::text, trim(p_title));
+end;
+$$;
+
+-- Kulübün veya etkinliğin video bağlantıları; boş bırakılan bağlantı kalkar
+create function public.super_set_video(p_type text, p_id bigint, p_youtube text, p_instagram text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_name text; v_yt text := nullif(trim(p_youtube), ''); v_ig text := nullif(trim(p_instagram), '');
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  perform public._check_videos(v_yt, v_ig);
+  if p_type = 'club' then
+    update public.clubs set video_youtube = v_yt, video_instagram = v_ig, updated_at = now() where id = p_id returning name into v_name;
+  elsif p_type = 'event' then
+    update public.events set video_youtube = v_yt, video_instagram = v_ig where id = p_id returning title into v_name;
+  end if;
+  if v_name is null then raise exception 'Kayıt bulunamadı. Sayfayı yenileyin.'; end if;
+  perform public._log('video_edit', p_type, p_id::text, concat_ws(' · ', v_name, case when v_yt is not null then 'YouTube' end, case when v_ig is not null then 'Instagram' end));
+end;
+$$;
+
+-- Depoya yüklenmiş görselin yolu; siteyle gelen veya dışarıdan bağlanan görselde boş döner
+create or replace function public._media_path(p_url text)
+returns text language sql immutable set search_path = '' as $$
+  select nullif(split_part(split_part(p_url, '/object/public/club-media/', 2), '?', 1), '');
+$$;
+
+create or replace function public._delete_reservations(p_ids bigint[])
+returns void language sql security definer set search_path = '' as $$
+  delete from public.reservation_reviews where reservation_id = any (p_ids);
+  delete from public.reservation_equipment where reservation_id = any (p_ids);
+  delete from public.reservations where id = any (p_ids);
+$$;
+
+-- Etkinliği kayıtları, değerlendirmeleri ve ayırmalarıyla siler; bağlı görevler kulüpte kalır
+create or replace function public._delete_event(v public.events)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if v.status = 'APPROVED' and v.end_time > now() then
+    insert into public.notifications (user_id, title, body, link, sender)
+    select user_id, 'Etkinlik iptal edildi', v.title, '/events', 'SKS Daire Başkanlığı'
+    from public.event_registrations where event_id = v.id and status <> 'CANCELLED';
+  end if;
+  perform public._delete_reservations(array(select id from public.reservations where event_id = v.id));
+  delete from public.event_feedback where event_id = v.id;
+  delete from public.event_registrations where event_id = v.id;
+  delete from public.event_reviews where event_id = v.id;
+  delete from public.event_reports where event_id = v.id;
+  update public.notifications set link = null where link = '/events/' || v.id;
+  delete from public.events where id = v.id;
+end;
+$$;
+
+-- Kaydı bağlı satırlarıyla kalıcı olarak siler. Dönen liste, depodan da kaldırılacak dosyalardır.
+create function public.super_delete(p_type text, p_id bigint)
+returns table (bucket text, path text) language plpgsql security definer set search_path = '' as $$
+declare v_name text; ev public.events; cl public.clubs; v_ids bigint[];
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  -- Depodan çıkmış ekipmanın zimmet kaydı silinirse stok eksik kalır
+  if exists (select 1 from public.reservation_equipment q join public.reservations r on r.id = q.reservation_id
+             where q.custody_status = 'DELIVERED'
+               and p_id = case p_type when 'club' then r.club_id when 'event' then r.event_id when 'equipment' then q.equipment_id end) then
+    raise exception 'Teslim edilmiş ekipman var. Önce Salon ve zimmet ekranından iadesini alın.';
+  end if;
+
+  if p_type = 'club' then
+    select * into cl from public.clubs where id = p_id for update;
+    v_name := cl.name;
+    return query
+      select 'club-media'::text, m from (
+        select public._media_path(u) as m from public.events e, unnest(e.gallery || e.poster_url) u where e.club_id = p_id
+        union select public._media_path(a.image_url) from public.announcements a where a.club_id = p_id
+        union select public._media_path(cl.logo_url)) f where m is not null
+      union all select t.submission_bucket, t.submission_path from public.tasks t where t.club_id = p_id and t.submission_path is not null
+      union all select 'club-documents'::text, cl.document_url where cl.document_url is not null;
+    insert into public.notifications (user_id, title, body, link, sender)
+    select u, 'Kulüp kaydı silindi', cl.name, '/clubs', 'SKS Daire Başkanlığı'
+    from (select user_id as u from public.club_members where club_id = p_id and status = 'ACTIVE'
+          union select unnest(array[cl.founder_id, cl.advisor_id])) x where u is not null and u is distinct from (select auth.uid());
+    for ev in select * from public.events where club_id = p_id loop
+      perform public._delete_event(ev);
+    end loop;
+    perform public._delete_reservations(array(select id from public.reservations where club_id = p_id));
+    delete from public.tasks where club_id = p_id;
+    delete from public.club_members where club_id = p_id;
+    delete from public.club_invites where club_id = p_id;
+    delete from public.committees where club_id = p_id;
+    delete from public.club_comments where club_id = p_id;
+    delete from public.sks_messages where club_id = p_id;
+    delete from public.advisor_notes where club_id = p_id;
+    delete from public.club_meetings where club_id = p_id;
+    delete from public.announcements where club_id = p_id;
+    delete from public.clubs where id = p_id;
+    update public.notifications set link = null where link ~ ('(^/clubs/|[?&]k=)' || p_id || '(&|$)');
+
+  elsif p_type = 'event' then
+    select * into ev from public.events where id = p_id for update;
+    v_name := ev.title;
+    return query select 'club-media'::text, m from (select public._media_path(u) as m from unnest(ev.gallery || ev.poster_url) u) f where m is not null;
+    if ev.id is not null then
+      perform public._notify_club(ev.club_id, array['president','vice_president','committee_head'], 'Etkinlik kaydı silindi', ev.title,
+        '/panel?k=' || ev.club_id || '&t=events', 'SKS Daire Başkanlığı');
+      perform public._delete_event(ev);
+    end if;
+
+  elsif p_type = 'venue' then
+    select name into v_name from public.venues where id = p_id for update;
+    insert into public.notifications (user_id, title, body, link, sender)
+    select distinct m.user_id, 'Salon rezervasyonunuz iptal edildi', v_name, '/reservations', 'SKS Daire Başkanlığı'
+    from public.reservations r join public.club_members m on m.club_id = r.club_id and m.status = 'ACTIVE' and m.role in ('president','vice_president','committee_head')
+    where r.venue_id = p_id and r.status <> 'REJECTED' and r.end_time > now();
+    -- Ekipmanı da olan talep salonsuz kalır, yalnızca salon ayıran talep silinir. Etkinlikte salonun adı konum olarak durur.
+    perform public._delete_reservations(array(select r.id from public.reservations r where r.venue_id = p_id
+      and not exists (select 1 from public.reservation_equipment q where q.reservation_id = r.id)));
+    update public.reservations set venue_id = null where venue_id = p_id;
+    update public.events set venue_id = null where venue_id = p_id;
+    delete from public.venues where id = p_id;
+
+  elsif p_type = 'equipment' then
+    select name into v_name from public.equipment where id = p_id for update;
+    v_ids := array(select r.id from public.reservations r join public.reservation_equipment q on q.reservation_id = r.id
+      where q.equipment_id = p_id and r.venue_id is null
+        and not exists (select 1 from public.reservation_equipment q2 where q2.reservation_id = r.id and q2.equipment_id <> p_id));
+    delete from public.reservation_equipment where equipment_id = p_id;
+    perform public._delete_reservations(v_ids); -- salonu ve başka ekipmanı olmayan talep boş kalmasın
+    delete from public.equipment where id = p_id;
+
+  elsif p_type = 'announcement' then
+    select title into v_name from public.announcements where id = p_id for update;
+    return query select 'club-media'::text, m from (select public._media_path(a.image_url) as m from public.announcements a where a.id = p_id) f where m is not null;
+    update public.notifications set link = null where link = '/announcements?d=' || p_id;
+    delete from public.announcements where id = p_id;
+  end if;
+
+  if v_name is null then raise exception 'Kayıt bulunamadı. Sayfayı yenileyin.'; end if;
+  perform public._log(p_type || '_delete', p_type, p_id::text, v_name);
+end;
+$$;
+
+-- Katılım belgesi ayrıca saklanmaz: yoklaması alınmış kayıt, belge demektir. Belge vermek ve geri almak bu alanı değiştirir.
+create function public.super_certificates(p_event_id bigint)
+returns table (reg_id bigint, full_name text, student_no text, attended boolean, code text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  return query select r.id, p.full_name, p.student_no, r.attended, case when r.attended then public._cert_code(r.id) end
+    from public.event_registrations r join public.profiles p on p.id = r.user_id
+    where r.event_id = p_event_id and r.status = 'CONFIRMED' order by public._fold(p.full_name), r.id;
+end;
+$$;
+
+create function public.super_set_attendance(p_reg bigint, p_attended boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r record;
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  select g.id, g.event_id, e.title, p.full_name into r
+    from public.event_registrations g join public.events e on e.id = g.event_id join public.profiles p on p.id = g.user_id
+    where g.id = p_reg and g.status = 'CONFIRMED' and e.status = 'APPROVED' and e.end_time <= now() for update of g;
+  if r.id is null then raise exception 'Katılım belgesi yalnızca biten etkinliğin kesin kayıtlı katılımcısına verilir.'; end if;
+  update public.event_registrations set attended = p_attended, attended_at = case when p_attended then coalesce(attended_at, now()) end where id = r.id;
+  perform public._log(case when p_attended then 'certificate_issue' else 'certificate_revoke' end, 'event', r.event_id::text, r.full_name || ' · ' || r.title);
+end;
+$$;
 
 -- =====================================================================
 -- 6. YETKİLER — yazma doğrudan verilmez; RPC'ler açıkça listelenir
@@ -2314,7 +2781,8 @@ begin
       'delete_task','save_venue','save_equipment','equipment_availability','close_my_account','save_push_subscription',
       'delete_push_subscription','send_test_notification','take_push_queue','drop_push_endpoint','mark_sks_message_read',
       'tick','save_event_report','review_event_report','event_certificate','cancel_approved_event','sks_set_officers','save_meeting','delete_meeting',
-      'sks_users','sks_set_account') then
+      'sks_users','sks_set_account','is_super','super_prepare_account','super_save_user','super_password_reset','super_delete_user','super_save_club',
+      'super_save_event','super_save_announcement','super_set_video','super_delete','super_certificates','super_set_attendance') then
       execute format('revoke execute on function %s from public, anon', r.sig);
       execute format('grant execute on function %s to authenticated', r.sig);
     end if;
@@ -2410,6 +2878,10 @@ drop policy if exists club_documents_read on storage.objects;
 create policy club_documents_read on storage.objects for select to authenticated using (
   bucket_id in ('club-documents', 'task-files')
   and ((storage.foldername(name))[1] = (select auth.uid())::text or public.can_read_document(name)));
+-- Silinen kulübün, etkinliğin veya duyurunun dosyalarını yalnızca süper admin kaldırır
+drop policy if exists super_files_delete on storage.objects;
+create policy super_files_delete on storage.objects for delete to authenticated using (
+  bucket_id in ('club-media', 'club-documents', 'task-files') and (select public.is_super()));
 
 -- Canlı güncelleme: RLS aynen geçerlidir, herkes yalnızca okuyabildiği satırın değişimini alır
 do $$ declare t text; begin

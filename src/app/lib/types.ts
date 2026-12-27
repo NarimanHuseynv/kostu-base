@@ -1,7 +1,7 @@
 // KOSTÜ Base — veritabanı ile birebir eşleşen tip tanımları
 import type { VideoLinks } from "./video";
 
-export type GlobalRole = "student" | "academic_advisor" | "sks_admin";
+export type GlobalRole = "student" | "academic_advisor" | "sks_admin" | "super_admin";
 export type ClubRole = "president" | "vice_president" | "committee_head" | "committee_member" | "member";
 export type ClubStatus = "PENDING_ADVISOR" | "PENDING_SKS" | "ACTIVE" | "REVISION" | "REJECTED" | "CLOSED";
 export type EventStatus = "DRAFT" | "PENDING_ADVISOR" | "PENDING_SKS" | "APPROVED" | "REJECTED" | "CANCELLED";
@@ -29,7 +29,7 @@ export interface Profile {
 export type PublicProfile = Pick<Profile, "id" | "full_name" | "avatar_color" | "global_role">;
 
 /** SKS'nin kullanıcı listesindeki satır */
-export interface UserRow extends Omit<Profile, "faculty"> {
+export interface UserRow extends Profile {
   created_at: string;
   closed_at: string | null;
   closed_reason: string | null;
@@ -238,6 +238,15 @@ export interface Certificate {
   end_time: string;
   location: string | null;
   mode: string;
+}
+
+/** Süper adminin belge listesi: etkinliğin kesin kayıtlı katılımcısı. Belgesi yoksa code boştur. */
+export interface CertificateRow {
+  reg_id: number;
+  full_name: string;
+  student_no: string | null;
+  attended: boolean;
+  code: string | null;
 }
 
 /** Herkese açık doluluk panosu (kişisel veri içermez) */

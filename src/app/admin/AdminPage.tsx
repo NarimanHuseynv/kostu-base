@@ -23,6 +23,7 @@ import { AnnouncementForm } from "../announcements/AnnouncementForm";
 import { ClubWorkspace } from "../panel/workspace";
 import { useUrlState } from "../components/url";
 import { AuditLog } from "./AuditLog";
+import { System } from "./System";
 import { Users } from "./Users";
 
 export function AdminPage() {
@@ -34,10 +35,11 @@ export function AdminPage() {
 }
 
 const TABS = ["requests", "approved", "reports", "clubs", "calendar", "reservations", "inventory", "inbox", "announce", "users", "audit"] as const;
+type Tab = (typeof TABS)[number] | "system";
 
 function Admin() {
-  const { data } = useApp();
-  const [tab, setTab] = useUrlState("t", TABS, "requests");
+  const { data, isSuper } = useApp();
+  const [tab, setTab] = useUrlState<Tab>("t", isSuper ? [...TABS, "system"] : TABS, "requests");
   const reports = data.reports.filter((r) => r.status === "SUBMITTED").length;
   const pc = data.clubs.filter((c) => c.status === "PENDING_SKS");
   const pe = data.events.filter((e) => e.status === "PENDING_SKS");
@@ -63,6 +65,7 @@ function Admin() {
           { key: "announce", label: tr("Duyuru") },
           { key: "users", label: tr("Kullanıcılar") },
           { key: "audit", label: tr("Denetim kaydı") },
+          ...(isSuper ? [{ key: "system" as const, label: tr("Sistem yönetimi") }] : []),
         ]}
       />
       {tab === "requests" && (
@@ -125,6 +128,7 @@ function Admin() {
       )}
       {tab === "users" && <Users />}
       {tab === "audit" && <AuditLog />}
+      {tab === "system" && <System />}
     </div>
   );
 }

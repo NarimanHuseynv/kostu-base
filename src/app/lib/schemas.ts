@@ -122,6 +122,33 @@ export const clubInfoSchema = z.object({
 });
 export type ClubInfoInput = z.infer<typeof clubInfoSchema>;
 
+/** Kulübün, yalnızca süper adminin değiştirebildiği alanları */
+export const clubAdminSchema = clubInfoSchema.extend({
+  name: text("Kulüp adı", 3, 120),
+  category: text("Kategori"),
+  faculty: z.string(),
+  founded_on: z.string(),
+});
+export type ClubAdminInput = z.infer<typeof clubAdminSchema>;
+
+/** Süper adminin açtığı hesap: personel olabileceği için öğrenci bilgisi istenmez */
+export const accountSchema = z.object({
+  full_name: text("Ad soyad", 3, 120),
+  email: campusEmail,
+  password: passwordSchema,
+  role: z.enum(["student", "academic_advisor", "sks_admin", "super_admin"]),
+});
+export type AccountInput = z.infer<typeof accountSchema>;
+
+export const personSchema = z.object({
+  full_name: text("Ad soyad", 3, 120),
+  student_no: z.literal("").or(studentNo),
+  faculty: z.string(),
+  department: z.string().trim(),
+  class_level: z.string(),
+});
+export type PersonInput = z.infer<typeof personSchema>;
+
 export const taskSchema = z.object({
   title: text("Görev başlığı", 3, 160),
   description: z.string().trim(),

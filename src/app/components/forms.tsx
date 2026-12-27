@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useId, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { FileText, Loader2, Lock } from "lucide-react";
 import { UPLOADS, acceptOf, api, openDocument, uploadFile, type Bucket } from "../lib/api";
 import { PROGRAMS } from "../lib/kostu";
 import { tr, trx } from "../lib/i18n";
+import { fold } from "../lib/search";
 import type { Decision, DocBucket } from "../lib/types";
 import { errMsg, useAct, useApp } from "./ctx";
-import { Button, Field } from "./ui";
+import { Button, ErrorBox, Field, Modal } from "./ui";
 
 export type Ev = { target: { value: string } };
 
@@ -197,6 +198,40 @@ export function DecisionBar({
         )}
       </div>
     </div>
+  );
+}
+
+/** Geri alınamayan silme: yanlış kayda basılmasın diye kaydın adı yazılmadan düğme açılmaz. children: neyin silineceği */
+export function DeleteForm({
+  name,
+  done,
+  onDelete,
+  onClose,
+  onDone = onClose,
+  children,
+}: {
+  name: string;
+  done: string;
+  onDelete: () => Promise<unknown>;
+  onClose: () => void;
+  onDone?: () => void;
+  children: ReactNode;
+}) {
+  const { busy, err, submit } = useForm();
+  const [typed, setTyped] = useState("");
+  return (
+    <Modal open onClose={onClose} title={tr("Kalıcı olarak sil: {name}", { name })}>
+      <form className="space-y-3" onSubmit={submit(onDelete, done, onDone)}>
+        <ErrorBox>{err}</ErrorBox>
+        {children}
+        <Field label={tr("Onaylamak için {x} yazın", { x: name })} required>
+          <input className="kb-input" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} required />
+        </Field>
+        <Button type="submit" variant="danger" className="w-full" disabled={busy || fold(typed.trim()) !== fold(name)}>
+          {tr("Kalıcı olarak sil")}
+        </Button>
+      </form>
+    </Modal>
   );
 }
 

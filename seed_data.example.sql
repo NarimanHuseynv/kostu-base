@@ -22,6 +22,8 @@
 --   Yedekler: test@kocaelisaglik.edu.tr (SKS), selinkarahan@ ve denizaydin@
 --   (danışman), 990502011-990502014 (öteki kulüplerin başkanları), 990502005
 --   (öğrenci).
+--   Süper admin burada yoktur: kendi hesabınızı README'deki "İlk süper admin"
+--   adımıyla yapın.
 --
 -- UYARI: Bu hesaplar yalnızca deneme içindir. Site herkese açılmadan önce
 -- kapatın veya şifrelerini değiştirin.
@@ -113,11 +115,12 @@ begin
       'full_name', s.name, 'student_no', s.no, 'faculty', s.faculty, 'department', s.dept, 'class_level', s.cls)));
     -- Profili kayıt tetikleyicisi oluşturur. Burada yalnızca boş alanlar dolar; rol, hâlâ öğrenciyse ve SKS elle değiştirmediyse atanır
     update public.profiles p set faculty = coalesce(p.faculty, s.faculty), department = coalesce(p.department, s.dept),
-      class_level = coalesce(p.class_level, s.cls), student_no = coalesce(p.student_no, s.no),
+      class_level = coalesce(p.class_level, s.cls), student_no = coalesce(p.student_no,
+        case when not exists (select 1 from public.profiles q where q.student_no = s.no) then s.no end),
       global_role = case when p.global_role = 'student' and not exists (select 1 from public.audit_log a where a.action like 'role_set:%' and a.target_id = p.id::text)
         then s.role::public.global_role else p.global_role end,
       avatar_color = case when v_new then s.color else p.avatar_color end
-    where p.email = s.email or p.student_no = s.no;
+    where p.id = (select q.id from public.profiles q where q.email = s.email or q.student_no = s.no order by q.email = s.email desc limit 1);
   end loop;
 
   -- Üye, katılımcı ve istatistik ekranları için 39 örnek öğrenci. Adlar kurgudur; numaralar gerçek numaralarla

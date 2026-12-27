@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { VENUE_KINDS, fmtDate, fmtDateTime } from "../lib/constants";
 import { tr, trx } from "../lib/i18n";
 import type { Equipment, Venue } from "../lib/types";
-import { useApp } from "../components/ctx";
+import { useAct, useApp } from "../components/ctx";
 import { Button, Card, ErrorBox, Field, Modal, Options, Table } from "../components/ui";
 import { EventCalendar } from "../events/EventCalendar";
 import { EventForm } from "../events/EventForm";
@@ -86,15 +86,31 @@ export function ApprovedEvents() {
   );
 }
 
-/** Mekân ve ekipman tanımları */
+/** Mekân ve ekipman tanımları; silme yalnızca süper adminde görünür */
 export function Inventory() {
-  const { data } = useApp();
+  const { data, isSuper, confirmAsync } = useApp();
+  const { busy, run } = useAct();
   const [venue, setVenue] = useState<{ v?: Venue } | null>(null);
   const [eq, setEq] = useState<{ e?: Equipment } | null>(null);
-  const edit = (label: string, fn: () => void) => (
-    <Button key="e" size="sm" variant="ghost" aria-label={tr("{x} düzenle", { x: label })} onClick={fn}>
-      <Pencil size={14} /> {tr("Düzenle")}
-    </Button>
+  const remove = async (type: "venue" | "equipment", { id, name }: { id: number; name: string }) => {
+    const body =
+      type === "venue"
+        ? tr("Bu salonun rezervasyonları da silinir ve gelecekte yeri olan kulüplere bildirim gider. Etkinliklerde salonun adı yazılı kalır. Bu işlem geri alınamaz.")
+        : tr("Bu ekipman, taleplerden ve zimmet geçmişinden de silinir. Bu işlem geri alınamaz.");
+    if (await confirmAsync({ title: tr("Kalıcı olarak sil: {name}", { name }), body, confirmText: tr("Kalıcı olarak sil"), danger: true }))
+      await run(() => api.superDelete(type, id), tr("Kayıt silindi."));
+  };
+  const actions = (type: "venue" | "equipment", row: { id: number; name: string }, onEdit: () => void) => (
+    <span key="a" className="flex gap-1">
+      <Button size="sm" variant="ghost" aria-label={tr("{x} düzenle", { x: row.name })} onClick={onEdit}>
+        <Pencil size={14} /> {tr("Düzenle")}
+      </Button>
+      {isSuper && (
+        <Button size="sm" variant="ghost" className="!text-bad" disabled={busy} aria-label={tr("{name} sil", { name: row.name })} onClick={() => remove(type, row)}>
+          <Trash2 size={14} /> {tr("Sil")}
+        </Button>
+      )}
+    </span>
   );
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -109,7 +125,7 @@ export function Inventory() {
           <Table
             head={[tr("Ad"), tr("Tür"), tr("Kapasite"), tr("İşlem")]}
             empty={tr("Mekân yok.")}
-            rows={data.venues.map((v) => [v.id, v.name, trx(v.kind), v.capacity, edit(v.name, () => setVenue({ v }))])}
+            rows={data.venues.map((v) => [v.id, v.name, trx(v.kind), v.capacity, actions("venue", v, () => setVenue({ v }))])}
           />
         </Card>
       </section>
@@ -124,7 +140,7 @@ export function Inventory() {
           <Table
             head={[tr("Ad"), tr("Depoda"), tr("Toplam"), tr("İşlem")]}
             empty={tr("Ekipman yok.")}
-            rows={data.equipment.map((e) => [e.id, e.name, e.available_qty, e.total_qty, edit(e.name, () => setEq({ e }))])}
+            rows={data.equipment.map((e) => [e.id, e.name, e.available_qty, e.total_qty, actions("equipment", e, () => setEq({ e }))])}
           />
         </Card>
       </section>

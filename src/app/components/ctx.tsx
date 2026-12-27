@@ -22,7 +22,9 @@ export interface AppCtx {
   /** Oturum bilgisi okundu: profile artık kesin (null = misafir) */
   ready: boolean;
   profile: Profile | null;
+  /** SKS yetkilisi veya süper admin */
   isSks: boolean;
+  isSuper: boolean;
   /** Etkinlik/rezervasyon yönetebildiğim kulüpler */
   managedClubIds: number[];
   /** Kadrosunda (komite üyeliği dahil) olduğum kulüpler */

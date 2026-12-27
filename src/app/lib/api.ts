@@ -1,8 +1,20 @@
-import { OUTDATED } from "./constants";
+import { OUTDATED, isSksRole } from "./constants";
 import { supabase } from "./supabase";
-import type { AppData, Certificate, Decision, DocBucket, EventRosterRow, Profile, PublicProfile, RosterRow, TaskStatus, UserRow } from "./types";
+import type { AppData, Certificate, CertificateRow, Decision, DocBucket, EventRosterRow, Profile, PublicProfile, RosterRow, TaskStatus, UserRow } from "./types";
 import type { changedVideos } from "./video";
-import type { ApplicationInput, ClubInfoInput, EventInput, MeetingInput, ReportInput, ReservationInput, SksClubInput, TaskInput } from "./schemas";
+import type {
+  AccountInput,
+  ApplicationInput,
+  ClubAdminInput,
+  ClubInfoInput,
+  EventInput,
+  MeetingInput,
+  PersonInput,
+  ReportInput,
+  ReservationInput,
+  SksClubInput,
+  TaskInput,
+} from "./schemas";
 
 export const EMPTY: AppData = {
   clubs: [],
@@ -110,7 +122,7 @@ export async function fetchBundle(profile: Profile | null, keys = Object.keys(SO
   const entries = await Promise.all(
     keys.map(async (k) => {
       const [table, order, asc, scope, cap] = SOURCES[k];
-      if ((scope !== "public" && !profile) || (scope === "sks" && profile?.global_role !== "sks_admin")) return [k, []];
+      if ((scope !== "public" && !profile) || (scope === "sks" && !isSksRole(profile?.global_role))) return [k, []];
       try {
         const list = await rows<unknown>(table, order, asc, cap);
         return [k, k === "profiles" ? Object.fromEntries((list as PublicProfile[]).map((p) => [p.id, p])) : list];
@@ -132,6 +144,7 @@ export async function landingPath(): Promise<string | null> {
   if (!data) return null;
   const { sub, app_metadata } = data.claims;
   const role = app_metadata?.global_role ?? (await getMyProfile())?.global_role; // veritabanı eski sürümdeyse rol JWT'de bulunmaz
+  if (role === "super_admin") return "/admin?t=system";
   if (role === "sks_admin") return "/admin";
   if (role === "academic_advisor") return "/advisor";
   const { data: staff } = await supabase.from("club_members").select("id").eq("user_id", sub).eq("status", "ACTIVE").neq("role", "member").limit(1);
@@ -238,6 +251,7 @@ const SILENT = new Set([
   "sks_users",
   "verify_certificate",
   "tick",
+  "super_certificates",
 ]);
 
 async function rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -356,4 +370,24 @@ export const api = {
     }),
   sksReviewReservation: (id: number, d: Decision, note: string) => rpc("sks_review_reservation", { p_res_id: id, p_decision: d, p_note: note }),
   setCustody: (id: number, status: string) => rpc("set_equipment_custody", { p_res_eq_id: id, p_status: status }),
+
+  // Süper admin (FG-28). Hesap açma ve şifre atama servis anahtarı ister; bu yüzden sunucudaki uçtan geçer.
+  superCreateUser: (p: AccountInput) => authFetch("/api/admin/users", { method: "POST", body: JSON.stringify(p) }),
+  superSetPassword: (id: string, password: string) => authFetch("/api/admin/users", { method: "PATCH", body: JSON.stringify({ id, password }) }),
+  superSaveUser: (id: string, p: PersonInput) => rpc("super_save_user", { p_user: id, p }),
+  superDeleteUser: (id: string) => rpc("super_delete_user", { p_user: id }),
+  superSaveClub: (id: number, p: ClubAdminInput, video: ReturnType<typeof changedVideos>) => rpc("super_save_club", { p_club_id: id, p: { ...p, ...video } }),
+  superSaveEvent: (id: number, p: EventInput) => rpc("super_save_event", { p_id: id, p }),
+  superSaveAnnouncement: (id: number, title: string, body: string, pinned: boolean, expires: string, image: string | null) =>
+    rpc("super_save_announcement", { p_id: id, p_title: title, p_body: body, p_pinned: pinned, p_expires: expires || null, p_image: image }),
+  superSetVideo: (type: "club" | "event", id: number, youtube: string, instagram: string) =>
+    rpc("super_set_video", { p_type: type, p_id: id, p_youtube: youtube, p_instagram: instagram }),
+  /** Kayıt silinince yüklenmiş dosyaları da depodan kaldırılır; dosya silinemezse kayıt yine silinmiştir */
+  superDelete: async (type: "club" | "event" | "venue" | "equipment" | "announcement", id: number) => {
+    const files = await rpc<{ bucket: string; path: string }[]>("super_delete", { p_type: type, p_id: id });
+    const buckets = [...new Set(files.map((f) => f.bucket))];
+    await Promise.allSettled(buckets.map((b) => supabase.storage.from(b).remove(files.filter((f) => f.bucket === b).map((f) => f.path))));
+  },
+  superCertificates: (eventId: number) => rpc<CertificateRow[]>("super_certificates", { p_event_id: eventId }),
+  superSetAttendance: (regId: number, attended: boolean) => rpc("super_set_attendance", { p_reg: regId, p_attended: attended }),
 };
