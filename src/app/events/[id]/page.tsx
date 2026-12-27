@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LangBoot } from "../../components/prefs";
 import { fmtDateTime, isCalledOff } from "../../lib/constants";
 import { SITE_URL, getPublicData } from "../../lib/public-data";
+import { siteOf } from "../../lib/site";
 import type { EventItem } from "../../lib/types";
 import { EventPage } from "./EventPage";
 
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[id]">): P
   const ev = (await published()).find((e) => String(e.id) === id);
   if (!ev) return { title: "Etkinlik", robots: { index: false } };
   const description = [fmtDateTime(ev.start_time), ev.location, ev.description].filter(Boolean).join(" · ").slice(0, 180);
-  return { title: ev.title, description, openGraph: { title: ev.title, description, images: [ev.poster_url ?? "/images/kampus-kulupler.jpg"] } };
+  return { title: ev.title, description, openGraph: { title: ev.title, description, images: [ev.poster_url ?? siteOf((await getPublicData()).site).image_poster] } };
 }
 
 /** Arama motorlarının etkinlik kartı göstermesi için schema.org verisi */

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useState } from "react";
 import type { DataKey } from "../lib/api";
 import type { Lang } from "../lib/i18n";
+import type { Site } from "../lib/site";
 import type { AppData, Club, ClubRole, Profile } from "../lib/types";
 
 export interface ConfirmOpts {
@@ -16,6 +17,8 @@ export type Notify = (msg: string, type?: "success" | "error" | "info") => void;
 
 export interface AppCtx {
   data: AppData;
+  /** Sitenin görselleri, iletişim bilgileri ve listeleri; süper admin değiştirebilir */
+  site: Site;
   /** Seçili dil; değişince bağlamı kullanan her bileşen yeniden çizilir */
   lang: Lang;
   loading: boolean;

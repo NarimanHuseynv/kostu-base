@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { EMPTY, api, fetchBundle, getMyProfile, type DataKey } from "../lib/api";
 import { isSksRole } from "../lib/constants";
-import { KOSTU_LINKS, KOSTU_SITE, SKS, UNIVERSITY } from "../lib/kostu";
+import { hostOf, siteOf, telHref, textsOf } from "../lib/site";
 import { recovery, supabase } from "../lib/supabase";
-import { tr, trx, type Key } from "../lib/i18n";
+import { setTexts, tr, trx, type Key } from "../lib/i18n";
 import type { AppData, ClubRole, Profile } from "../lib/types";
 import { AuthModal } from "./AuthModal";
 import { BrandWide } from "./brand";
@@ -57,6 +57,10 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
   const lang = useLang();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [data, setData] = useState<AppData>({ ...EMPTY, ...initial });
+  const site = useMemo(() => {
+    setTexts(textsOf(data.site)); // değiştirilmiş metinler, alt bileşenler çizilmeden sözlüğün önüne geçer
+    return siteOf(data.site);
+  }, [data.site]);
   const who = useRef<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const waiting = loading && pathname !== "/" && !(initial && SHOWCASE.test(pathname));
@@ -195,6 +199,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
     const advisorClubIds = profile ? data.clubs.filter((c) => c.advisor_id === profile.id).map((c) => c.id) : [];
     return {
       data,
+      site,
       lang,
       loading: loading && !initial,
       ready: !loading && !loadError,
@@ -223,7 +228,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
         setAuthOpen(true);
       },
     };
-  }, [data, lang, loading, loadError, initial, profile, reload, notify, confirmAsync]);
+  }, [data, site, lang, loading, loadError, initial, profile, reload, notify, confirmAsync]);
   useShortcuts({ search: () => ctx.openWindow("search"), help: () => ctx.openWindow("help"), inbox: () => profile && ctx.openWindow("inbox") });
 
   return (
@@ -328,7 +333,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
 }
 
 function Footer() {
-  const { canReserve, openWindow } = useApp();
+  const { canReserve, openWindow, site } = useApp();
   const link = "kb-ring block w-fit rounded hover:text-white hover:underline";
   return (
     <footer className="mt-10 border-t border-line bg-foot text-foot-text">
@@ -360,31 +365,36 @@ function Footer() {
         <div className="space-y-2 text-sm">
           <p className="font-semibold text-white">{tr("Üniversite")}</p>
           {[
-            [KOSTU_SITE, "kocaelisaglik.edu.tr"],
-            [SKS.page, tr("SKS Daire Başkanlığı")],
-            [SKS.directive, tr("Öğrenci kulüpleri yönergesi")],
-            [KOSTU_LINKS.calendar, tr("Akademik takvim")],
-            [KOSTU_LINKS.news, tr("Üniversite haberleri")],
+            [site.link_site, hostOf(site.link_site)],
+            [site.link_sks, tr("SKS Daire Başkanlığı")],
+            [site.link_directive, tr("Öğrenci kulüpleri yönergesi")],
+            [site.link_calendar, tr("Akademik takvim")],
+            [site.link_news, tr("Üniversite haberleri")],
           ].map(([h, l]) => (
-            <a key={h} href={h} target="_blank" rel="noreferrer" className={link}>
+            <a key={l} href={h} target="_blank" rel="noreferrer" className={link}>
               {l}
             </a>
           ))}
         </div>
         <address className="space-y-2 text-sm not-italic">
           <p className="font-semibold text-white">{tr("İletişim")}</p>
-          <a href={UNIVERSITY.map} target="_blank" rel="noreferrer" className={link}>
-            {UNIVERSITY.address}
+          <a href={site.link_map} target="_blank" rel="noreferrer" className={link}>
+            {site.address}
           </a>
-          <a href={UNIVERSITY.tel} className={link}>
-            {UNIVERSITY.phone}
+          <a href={telHref(site.phone)} className={link}>
+            {site.phone}
           </a>
-          <a href={`mailto:${SKS.email}`} className={link}>
-            {SKS.email}
+          <a href={`mailto:${site.email}`} className={link}>
+            {site.email}
           </a>
           <p className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-            {UNIVERSITY.social.map(([l, h]) => (
-              <a key={h} href={h} target="_blank" rel="noreferrer" className={link}>
+            {[
+              ["Instagram", site.link_instagram],
+              ["X", site.link_x],
+              ["LinkedIn", site.link_linkedin],
+              ["YouTube", site.link_youtube],
+            ].map(([l, h]) => (
+              <a key={l} href={h} target="_blank" rel="noreferrer" className={link}>
                 {l}
               </a>
             ))}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, ChevronDown, Plus } from "lucide-react";
 import { api } from "../lib/api";
-import { CLUB_CATEGORIES, CLUB_ROLE_LABELS, CLUB_STATUS, FACULTIES, MESSAGE_STATUS, academicTerm, fmtDateTime, termLabel } from "../lib/constants";
+import { CLUB_ROLE_LABELS, CLUB_STATUS, MESSAGE_STATUS, academicTerm, fmtDateTime, termLabel } from "../lib/constants";
 import { parse, sksClubSchema } from "../lib/schemas";
 import { tr, trx } from "../lib/i18n";
 import { matches } from "../lib/search";
@@ -23,7 +23,6 @@ import { AnnouncementForm } from "../announcements/AnnouncementForm";
 import { ClubWorkspace } from "../panel/workspace";
 import { useUrlState } from "../components/url";
 import { AuditLog } from "./AuditLog";
-import { System } from "./System";
 import { Users } from "./Users";
 
 export function AdminPage() {
@@ -35,11 +34,10 @@ export function AdminPage() {
 }
 
 const TABS = ["requests", "approved", "reports", "clubs", "calendar", "reservations", "inventory", "inbox", "announce", "users", "audit"] as const;
-type Tab = (typeof TABS)[number] | "system";
 
 function Admin() {
-  const { data, isSuper } = useApp();
-  const [tab, setTab] = useUrlState<Tab>("t", isSuper ? [...TABS, "system"] : TABS, "requests");
+  const { data } = useApp();
+  const [tab, setTab] = useUrlState("t", TABS, "requests");
   const reports = data.reports.filter((r) => r.status === "SUBMITTED").length;
   const pc = data.clubs.filter((c) => c.status === "PENDING_SKS");
   const pe = data.events.filter((e) => e.status === "PENDING_SKS");
@@ -65,7 +63,6 @@ function Admin() {
           { key: "announce", label: tr("Duyuru") },
           { key: "users", label: tr("Kullanıcılar") },
           { key: "audit", label: tr("Denetim kaydı") },
-          ...(isSuper ? [{ key: "system" as const, label: tr("Sistem yönetimi") }] : []),
         ]}
       />
       {tab === "requests" && (
@@ -128,7 +125,6 @@ function Admin() {
       )}
       {tab === "users" && <Users />}
       {tab === "audit" && <AuditLog />}
-      {tab === "system" && <System />}
     </div>
   );
 }
@@ -301,11 +297,12 @@ function ToggleClub({ club, onClose }: { club: Club; onClose: () => void }) {
 }
 
 function AddClub({ onClose }: { onClose: () => void }) {
+  const { site } = useApp();
   const { busy, err, submit } = useForm();
   const [f, setF] = useState({
     name: "",
-    category: CLUB_CATEGORIES[0],
-    faculty: FACULTIES[0],
+    category: site.list_club_categories[0],
+    faculty: site.list_faculties[0],
     description: "",
     founded_on: "",
     advisor_id: "",
@@ -325,12 +322,12 @@ function AddClub({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={tr("Kategori")} required>
             <select className="kb-input" value={f.category} onChange={set("category")}>
-              <Options of={CLUB_CATEGORIES} />
+              <Options of={site.list_club_categories} />
             </select>
           </Field>
           <Field label={tr("Fakülte")} required>
             <select className="kb-input" value={f.faculty} onChange={set("faculty")}>
-              <Options of={FACULTIES} />
+              <Options of={site.list_faculties} />
             </select>
           </Field>
           <AdvisorSelect value={f.advisor_id} onChange={set("advisor_id")} />

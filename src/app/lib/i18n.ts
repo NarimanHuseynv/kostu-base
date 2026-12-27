@@ -45,7 +45,11 @@ export async function setLang(next: Lang) {
   listeners.forEach((f) => f());
 }
 
-const find = (s: string) => (lang !== "tr" && Object.hasOwn(dict, s) ? dict[s][COLUMN[lang]] : s);
+let texts: Record<string, Partial<Record<Lang, string>>> = {};
+/** Süper adminin değiştirdiği metinler (lib/site.ts); sözlükten önce bakılır */
+export const setTexts = (next: typeof texts) => void (texts = next);
+
+const find = (s: string) => texts[s]?.[lang] ?? (lang !== "tr" && Object.hasOwn(dict, s) ? dict[s][COLUMN[lang]] : s);
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 
 /** Arayüz metni: tr("Kulüpler"), tr("{n} üye", { n: 5 }). Sözlükte olmayan metin derlenmez. */
@@ -56,7 +60,7 @@ export function tr<K extends Key>(key: K, ...[vars]: [Vars<K>] extends [never] ?
 
 /** Çalışma anında gelen metin (hata, bildirim başlığı, kategori). Sözlükte yoksa olduğu gibi döner. */
 export function trx(text: string | null | undefined): string {
-  if (!text || lang === "tr" || Object.hasOwn(dict, text)) return find(text ?? "");
+  if (!text || lang === "tr" || texts[text]?.[lang] || Object.hasOwn(dict, text)) return find(text ?? "");
   for (const p of patterns) {
     const m = text.match(p.re);
     if (m) return fill(find(p.key), Object.fromEntries(p.names.map((n, i) => [n, find(m[i + 1])])));

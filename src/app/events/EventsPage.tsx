@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarPlus, Clock, Search, SlidersHorizontal } from "lucide-react";
-import { EVENT_CATEGORIES, EVENT_MODES, eventIsOver, isCalledOff, istDay } from "../lib/constants";
+import { EVENT_MODES, eventIsOver, isCalledOff, istDay } from "../lib/constants";
 import { downloadIcs } from "../lib/export";
 import { tr, trx } from "../lib/i18n";
 import { matches } from "../lib/search";
@@ -18,7 +18,7 @@ const BLANK = { q: "", club: "", cat: "", mode: "", from: "", to: "", seats: fal
 const PAGE = 8;
 
 export function EventsView() {
-  const { data } = useApp();
+  const { data, site } = useApp();
   const [mode, setMode] = useState<"list" | "calendar" | "gallery">("list");
   const [f, setF] = useState(BLANK);
   const [more, setMore] = useState(false);
@@ -103,7 +103,7 @@ export function EventsView() {
           </select>
           <select aria-label={tr("Etkinlik türü")} className="kb-input !w-auto max-w-full" value={f.cat} onChange={set("cat")}>
             <option value="">{tr("Tüm türler")}</option>
-            <Options of={EVENT_CATEGORIES} />
+            <Options of={site.list_event_categories} />
           </select>
           <Button variant={extra ? "subtle" : "secondary"} aria-expanded={more} aria-controls="etkinlik-filtre" onClick={() => setMore(!more)}>
             <SlidersHorizontal size={15} /> {tr("Filtreler")}

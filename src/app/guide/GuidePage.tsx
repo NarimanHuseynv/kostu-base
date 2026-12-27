@@ -3,9 +3,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, ExternalLink, FileText, Mail, MapPin, Phone } from "lucide-react";
-import { SKS, UNIVERSITY } from "../lib/kostu";
 import { tr } from "../lib/i18n";
+import { telHref } from "../lib/site";
 import { useApp } from "../components/ctx";
+import { EditLink } from "../components/site";
 import { Card, SectionTitle } from "../components/ui";
 import { topics } from "./topics";
 
@@ -39,7 +40,7 @@ const Go = ({ href, children }: { href: string; children: ReactNode }) => (
 
 /** Yönergenin ve portalın kısa anlatımı. Metinler özettir; bağlayıcı olan SKS'nin yayımladığı yönergedir. */
 export function GuidePage() {
-  const { staffClubIds } = useApp();
+  const { staffClubIds, site } = useApp();
   const list = topics();
   const body: Record<string, ReactNode> = {
     "kulup-kurma": (
@@ -151,11 +152,11 @@ export function GuidePage() {
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <ul className="space-y-3">
           {[
-            [SKS.directive, tr("Öğrenci kulüpleri yönergesi")],
-            [SKS.eventForm, tr("Etkinlik talep formu")],
-            [SKS.page, tr("SKS Daire Başkanlığı sayfası")],
+            [site.link_directive, tr("Öğrenci kulüpleri yönergesi")],
+            [site.link_form, tr("Etkinlik talep formu")],
+            [site.link_sks, tr("SKS Daire Başkanlığı sayfası")],
           ].map(([href, l]) => (
-            <li key={href}>
+            <li key={l}>
               <a href={href} target="_blank" rel="noreferrer" className="kb-ring inline-flex items-center gap-2 rounded text-link hover:underline">
                 <FileText size={16} className="shrink-0" /> {l} <ExternalLink size={13} className="shrink-0" />
               </a>
@@ -163,14 +164,14 @@ export function GuidePage() {
           ))}
         </ul>
         <address className="space-y-3 not-italic">
-          <a href={UNIVERSITY.map} target="_blank" rel="noreferrer" className="kb-ring flex items-start gap-2 rounded text-link hover:underline">
-            <MapPin size={16} className="mt-1 shrink-0" /> <span className="min-w-0">{UNIVERSITY.address}</span>
+          <a href={site.link_map} target="_blank" rel="noreferrer" className="kb-ring flex items-start gap-2 rounded text-link hover:underline">
+            <MapPin size={16} className="mt-1 shrink-0" /> <span className="min-w-0">{site.address}</span>
           </a>
-          <a href={UNIVERSITY.tel} className="kb-ring flex w-fit items-center gap-2 rounded text-link hover:underline">
-            <Phone size={16} className="shrink-0" /> {UNIVERSITY.phone}
+          <a href={telHref(site.phone)} className="kb-ring flex w-fit items-center gap-2 rounded text-link hover:underline">
+            <Phone size={16} className="shrink-0" /> {site.phone}
           </a>
-          <a href={`mailto:${SKS.email}`} className="kb-ring flex w-fit items-center gap-2 rounded text-link hover:underline">
-            <Mail size={16} className="shrink-0" /> <span className="min-w-0">{SKS.email}</span>
+          <a href={`mailto:${site.email}`} className="kb-ring flex w-fit items-center gap-2 rounded text-link hover:underline">
+            <Mail size={16} className="shrink-0" /> <span className="min-w-0">{site.email}</span>
           </a>
         </address>
       </div>
@@ -182,6 +183,7 @@ export function GuidePage() {
         page
         title={tr("Kulüp rehberi")}
         subtitle={tr("KOSTÜ Öğrenci Kulüpleri Yönergesi’nin kısa özeti ve portalın kullanımı. Bağlayıcı olan yönergenin kendisidir.")}
+        action={<EditLink part="texts" label={tr("Metinleri düzenle")} />}
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav aria-label={tr("Rehber bölümleri")} className="kb-card p-3 lg:sticky lg:top-36">

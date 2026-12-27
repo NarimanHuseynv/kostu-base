@@ -2,21 +2,22 @@
 
 import { useState } from "react";
 import { api } from "../lib/api";
-import { CLUB_CATEGORIES, FACULTIES, istDay, withCurrent } from "../lib/constants";
+import { istDay, withCurrent } from "../lib/constants";
 import { applicationSchema, parse } from "../lib/schemas";
-import { SKS } from "../lib/kostu";
 import { tr } from "../lib/i18n";
 import type { Club } from "../lib/types";
+import { useApp } from "../components/ctx";
 import { Button, ErrorBox, Field, Modal, Options } from "../components/ui";
 import { AdvisorSelect, FileInput, useForm } from "../components/forms";
 import type { Ev } from "../components/forms";
 
 export function ApplicationForm({ club, onClose }: { club?: Club; onClose: () => void }) {
+  const { site } = useApp();
   const { busy, err, submit } = useForm();
   const [f, setF] = useState({
     name: club?.name ?? "",
-    category: club?.category ?? CLUB_CATEGORIES[0],
-    faculty: club?.faculty ?? FACULTIES[0],
+    category: club?.category ?? site.list_club_categories[0],
+    faculty: club?.faculty ?? site.list_faculties[0],
     description: club?.description ?? "",
     vision: club?.vision ?? "",
     advisor_id: club?.advisor_id ?? "",
@@ -55,12 +56,12 @@ export function ApplicationForm({ club, onClose }: { club?: Club; onClose: () =>
           </Field>
           <Field label={tr("Kategori")} required>
             <select className="kb-input" value={f.category} onChange={set("category")}>
-              <Options of={withCurrent(CLUB_CATEGORIES, club?.category)} />
+              <Options of={withCurrent(site.list_club_categories, club?.category)} />
             </select>
           </Field>
           <Field label={tr("Fakülte")} required>
             <select className="kb-input" value={f.faculty} onChange={set("faculty")}>
-              <Options of={withCurrent(FACULTIES, club?.faculty)} />
+              <Options of={withCurrent(site.list_faculties, club?.faculty)} />
             </select>
           </Field>
           <AdvisorSelect value={f.advisor_id} onChange={set("advisor_id")} />
@@ -79,7 +80,7 @@ export function ApplicationForm({ club, onClose }: { club?: Club; onClose: () =>
           <textarea className="kb-input" rows={2} value={f.members} onChange={set("members")} required />
         </Field>
         <p className="text-sm">
-          <a href={SKS.directive} target="_blank" rel="noreferrer" className="kb-ring rounded text-link hover:underline">
+          <a href={site.link_directive} target="_blank" rel="noreferrer" className="kb-ring rounded text-link hover:underline">
             {tr("Öğrenci kulüpleri yönergesi (kocaelisaglik.edu.tr)")}
           </a>
         </p>

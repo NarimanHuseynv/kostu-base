@@ -22,7 +22,7 @@ function BrandLink({ className }: { className: string }) {
         <Brand size={60} />
       </span>
       <span className="min-w-0 pl-3 sm:pl-4">
-        <span className="block font-head text-2xl font-extrabold leading-tight tracking-tight text-ink lg:text-3xl lg:leading-tight">KOSTÜ Base</span>
+        <span className="block font-head text-2xl font-extrabold leading-tight tracking-tight text-ink lg:text-3xl lg:leading-tight">{tr("KOSTÜ Base")}</span>
         <span className="block text-sm font-semibold leading-snug text-soft lg:text-[0.9375rem]">{tr("Kocaeli Sağlık ve Teknoloji Üniversitesi · Öğrenci Kulüpleri Portalı")}</span>
       </span>
       <span className="sr-only">{tr("Ana sayfa")}</span>

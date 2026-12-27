@@ -19,7 +19,7 @@ export function useMenu() {
     { href: "/panel", label: tr("Kulüp paneli"), show: staffClubIds.length > 0 },
     { href: "/advisor", label: tr("Danışman paneli"), show: profile?.global_role === "academic_advisor" || advisorClubIds.length > 0 },
     { href: "/admin", label: tr("SKS paneli"), show: isSks },
-    { href: "/admin?t=system", label: tr("Sistem yönetimi"), show: isSuper },
+    { href: "/system", label: tr("Sistem yönetimi"), show: isSuper },
     { href: "/reservations", label: tr("Mekân ve ekipman"), show: canReserve },
   ].filter((l) => l.show);
   return { main, staff };

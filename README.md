@@ -38,7 +38,7 @@ Kulüp kurma başvurusu, etkinlik onayı, servisli kayıt, karekodlu yoklama ve 
 | **Komite ve görevler** | Kulüp komiteleri, görev panosu, not veya dosyayla teslim. |
 | **Görsel ve video** | Etkinlik afişi ve fotoğrafları, YouTube ve Instagram videosu, görselli duyuru. |
 | **SKS yönetimi** | Kullanıcı arama, rol değiştirme, hesap kapatma, denetim kaydı, PDF ve Excel raporları. |
-| **Sistem yönetimi** | Süper admin hesap açar, şifre ve rol verir. Kulüp, etkinlik, salon, duyuru, video ve katılım belgesi kayıtlarını veritabanına girmeden düzeltir veya siler. |
+| **Sistem yönetimi** | Süper admin sitenin görsellerini, dört dildeki metinlerini ve iletişim bilgilerini değiştirir; hesap açar, şifre ve rol verir. Kulüp, etkinlik, salon, duyuru, video ve katılım belgesi kayıtlarını veritabanına girmeden düzeltir veya siler. |
 | **Arayüz** | Türkçe, Azerbaycanca, İngilizce ve Rusça. Açık ve koyu tema, `Ctrl K` araması, takvim aboneliği, tarayıcı bildirimi. |
 
 ## Ekran görüntüleri
@@ -131,7 +131,7 @@ Ziyaretçiden kulüp başkanına kadar her satır, bir öncekinin yetkilerini de
 | **Kulüp başkanı** | Üye kabul eder veya çıkarır, kulüp içi rolleri dağıtır, başkanlığı devreder |
 | **Akademik danışman** | Danışmanı olduğu kulüplerin başvuru ve etkinliklerine ilk onayı verir, kulüp adına mekân ister |
 | **SKS yetkilisi** | Son onayı verir, salonları ve ekipmanı yönetir, genel duyuru yayınlar, kullanıcıları yönetir, denetim kaydını görür |
-| **Süper admin** | SKS yetkilerinin tamamını taşır. Hesap açar, siler ve şifre verir, SKS hesaplarını da yönetir, bütün kayıtları düzeltir. Kendi hesabını kapatamaz, rolünü düşüremez |
+| **Süper admin** | SKS yetkilerinin tamamını taşır. Sitenin görsel ve metinlerini değiştirir, hesap açar, siler ve şifre verir, SKS hesaplarını da yönetir, bütün kayıtları düzeltir. Kendi hesabını kapatamaz, rolünü düşüremez |
 
 Madde madde yetki matrisi [SRS belgesinin](SRS_RAPORU_v1.1.md) 2.3 bölümündedir.
 
@@ -160,7 +160,7 @@ flowchart LR
     R["Okuma<br/>RLS ile süzülür"]
     F["Yazma<br/>yetki denetimli fonksiyonlar"]
     O["Storage<br/>afiş, tüzük, görev dosyası"]
-    D[("PostgreSQL<br/>24 tablo")]
+    D[("PostgreSQL<br/>25 tablo")]
     L["Realtime<br/>canlı güncelleme"]
   end
   T --> P
@@ -179,7 +179,7 @@ flowchart LR
 ```
 
 - **Yazma tek yoldan geçer.** İstemci tablolara doğrudan yazamaz. Rolü ve iş kuralını veritabanı fonksiyonu kendi içinde denetler.
-- **Okuma satır satır süzülür.** 24 tablonun tamamında RLS açıktır. Rol, oturum belirtecinden değil güncel tablodan okunur.
+- **Okuma satır satır süzülür.** 25 tablonun tamamında RLS açıktır. Rol, oturum belirtecinden değil güncel tablodan okunur.
 - **Kurallar veritabanında durur.** Salon çakışmasını `EXCLUDE USING gist` kısıtı, kontenjan aşımını satır kilidi engeller.
 - **Gizli anahtarlar dışarı çıkmaz.** Karekod ve belge imza anahtarı API'ye kapalı şemadadır. Sunucu uçları kullanıcının kendi oturumuyla çalışır. Servis anahtarını yalnızca hesap açma ve şifre verme ucu, veritabanı süper admin yetkisini onayladıktan sonra kullanır; anahtar tarayıcıya gönderilmez.
 - **Kişisel veri azaltılır.** E-postalar herkese açık sayfalarda yer almaz, girişsiz ziyaretçi öğrenci adlarını kısaltılmış görür.
@@ -191,7 +191,7 @@ flowchart LR
 ```text
 src/app/
   clubs, events, reservations, panel,      her modül kendi klasöründe
-  advisor, admin, me, statistics, …
+  advisor, admin, system, me, statistics, …
   components/    ortak parçalar (AppShell: oturum ve veri, prefs: tema ve dil, ui: düğme, kart, pencere)
   lib/           Supabase çağrıları, zod şemaları, çeviri sözlüğü, dışa aktarım
   api/           attendance (yoklama), reports (PDF), calendar (takvim), push (bildirim), admin (hesap)
@@ -218,7 +218,7 @@ SRS_RAPORU_v1.1.md        yazılım gereksinim belgesi
 | `/reservations` | Salon doluluğu, ekipman stoku, rezervasyon talebi | Komite başkanı ve üstü, danışman, SKS |
 | `/advisor` | Danışman onayları ve kulüpleri | Akademik danışman |
 | `/admin` | Son onaylar, mekân ve stok, zimmet, kullanıcılar, raporlar, denetim kaydı | SKS, süper admin |
-| `/admin?t=system` | Sistem yönetimi: hesaplar, şifreler ve bütün kayıtlar | Süper admin |
+| `/system` | Sistem yönetimi: site görselleri ve metinleri, hesaplar, şifreler ve bütün kayıtlar | Süper admin |
 
 </details>
 
@@ -268,7 +268,7 @@ Portala okul e-postasıyla kayıt olun, ardından SQL Editor'da çalıştırın:
 update public.profiles set global_role = 'super_admin' where email = 'ADRESINIZ@kocaelisaglik.edu.tr';
 ```
 
-SKS yetkilileri, danışmanlar ve öteki hesaplar bundan sonra SKS panelindeki "Sistem yönetimi" sekmesinden açılır. Hesap açmak ve şifre vermek için `.env.local` dosyasına Supabase'in servis anahtarını da ekleyin (Project Settings > API Keys):
+SKS yetkilileri, danışmanlar ve öteki hesaplar bundan sonra menüdeki "Sistem yönetimi" sayfasından açılır. Hesap açmak ve şifre vermek için `.env.local` dosyasına Supabase'in servis anahtarını da ekleyin (Project Settings > API Keys):
 
 ```bash
 SUPABASE_SERVICE_ROLE_KEY=GIZLI_ANAHTAR
@@ -314,7 +314,7 @@ Kamera ve tarayıcı bildirimi HTTPS veya localhost ister.
 
 ## English
 
-**KOSTÜ Base** is a management portal for student clubs and campus events at Kocaeli Health and Technology University (KOSTÜ), Türkiye. It covers club applications, two-step event approval by the academic advisor and the Health, Culture and Sports office (SKS), event registration with shuttle seats and waiting lists, attendance with a QR code that changes every 20 seconds, PDF certificates that anyone can verify, and room and equipment booking. A super admin can create accounts, set passwords and edit or delete any record from the panel.
+**KOSTÜ Base** is a management portal for student clubs and campus events at Kocaeli Health and Technology University (KOSTÜ), Türkiye. It covers club applications, two-step event approval by the academic advisor and the Health, Culture and Sports office (SKS), event registration with shuttle seats and waiting lists, attendance with a QR code that changes every 20 seconds, PDF certificates that anyone can verify, and room and equipment booking. A super admin can change the site's images, texts and contact details, create accounts, set passwords and edit or delete any record from the browser.
 
 The interface is available in Turkish, Azerbaijani, English and Russian, in light and dark themes. It is built with Next.js 16, React 19, TypeScript, Tailwind CSS 4 and Supabase. Clients never write to tables directly: every write goes through a database function that checks the caller's role, and row level security filters every read.
 

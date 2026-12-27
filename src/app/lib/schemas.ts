@@ -131,6 +131,20 @@ export const clubAdminSchema = clubInfoSchema.extend({
 });
 export type ClubAdminInput = z.infer<typeof clubAdminSchema>;
 
+const filled = (re: RegExp, message: string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => !v || re.test(v), message);
+/** Sitenin iletişim bilgileri ve bağlantıları (lib/site.ts); boş alan varsayılanına döner */
+export const siteInfoSchema = z
+  .object({
+    address: filled(/^.{5,300}$/, "Adres 5 ile 300 karakter arasında olmalıdır."),
+    phone: filled(/^[0-9+() ]{7,25}$/, "Telefonda yalnızca rakam, boşluk, artı ve parantez olabilir."),
+    email: filled(/^[^@\s"'<>]{1,100}@[^@\s"'<>]{1,100}\.[a-z]{2,}$/, "SKS e-postası geçersiz."),
+  })
+  .catchall(filled(/^https:\/\/[^\s"'<>\\]{3,490}$/, "Bağlantılar https:// ile başlamalı ve boşluk içermemelidir."));
+
 /** Süper adminin açtığı hesap: personel olabileceği için öğrenci bilgisi istenmez */
 export const accountSchema = z.object({
   full_name: text("Ad soyad", 3, 120),

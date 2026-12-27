@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { landingPath } from "../lib/api";
 import { approvedOf, eventIsLive, eventIsOver, fmtDateTime } from "../lib/constants";
@@ -10,12 +9,14 @@ import { AuthForm } from "../components/AuthModal";
 import { Brand3D, BrandWide, ClubLogo } from "../components/brand";
 import { useApp } from "../components/ctx";
 import { EventDetail } from "../components/event";
+import { SiteImage } from "../components/site";
 import { NewPassword } from "./NewPassword";
 import { tr } from "../lib/i18n";
+import { SITE } from "../lib/site";
 
 /** Ayrı giriş sayfası. Oturum açıkken gelen kullanıcı kendi paneline yönlendirilir (FG-02). */
 export function LoginView() {
-  const { profile, data } = useApp();
+  const { profile, data, site } = useApp();
   const router = useRouter();
   const [detail, setDetail] = useState<number | null>(null);
   // Şifre yenileme bağlantısıyla gelen kişi önce yeni şifresini belirler. Sunucu adresin # sonrasını görmez.
@@ -43,7 +44,12 @@ export function LoginView() {
         {renewing ? <NewPassword onDone={() => setReset(false)} /> : <AuthForm onDone={() => undefined} />}
       </div>
       <div className={`relative bg-navy text-white lg:order-first lg:block ${upcoming.length ? "" : "hidden"}`}>
-        <Image src="/images/kampus-1.jpg" alt="" fill sizes="(max-width: 1024px) 100vw, 480px" className="object-cover object-[25%_60%] opacity-25" />
+        <SiteImage
+          name="image_login"
+          fill
+          sizes="(max-width: 1024px) 100vw, 480px"
+          className={`object-cover opacity-25 ${site.image_login === SITE.image_login ? "object-[25%_60%]" : ""}`}
+        />
         <div className="relative flex h-full flex-col justify-between gap-8 px-5 py-6 sm:p-10">
           <div className="hidden lg:block">
             <Brand3D size={148} />

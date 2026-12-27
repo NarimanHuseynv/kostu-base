@@ -470,6 +470,14 @@ alter table public.announcements add column if not exists image_url text;
 alter table public.profiles add column if not exists closed_at     timestamptz;
 alter table public.profiles add column if not exists closed_reason text;
 
+-- ---- v1.6 eklemeleri ----
+-- Süper adminin değiştirdiği görsel, metin, iletişim bilgisi ve listeler. Satırı olmayan ayar koddaki varsayılanını kullanır (lib/site.ts).
+create table if not exists public.site_settings (
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
 -- SRS 3.8: bağlı kayıtlar zincirleme silinmez (kişisel bildirim ve abonelikler hariç)
 do $$ declare r record; begin
   for r in select c.conname, t.relname as tbl, a.attname as col, f.relname as ref
@@ -585,7 +593,8 @@ create or replace function public._open_accounts_only()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if public._account_closed() then
-    raise exception 'Bu hesap kapatılmış. Bilgi için sks@kocaelisaglik.edu.tr adresine yazın.';
+    raise exception 'Bu hesap kapatılmış. Bilgi için % adresine yazın.',
+      coalesce((select s.value #>> '{}' from public.site_settings s where s.key = 'email'), 'sks@kocaelisaglik.edu.tr');
   end if;
   return null;
 end;
@@ -854,7 +863,7 @@ do $$ declare r record; begin
       'mark_sks_message_read','tick','save_event_report','review_event_report','event_certificate','verify_certificate',
       'cancel_approved_event','sks_set_officers','save_meeting','delete_meeting','sks_users','sks_set_account',
       'super_prepare_account','super_save_user','super_password_reset','super_delete_user','super_save_club','super_save_event',
-      'super_save_announcement','super_set_video','super_delete','super_certificates','super_set_attendance')
+      'super_save_announcement','super_set_video','super_delete','super_certificates','super_set_attendance','super_save_site')
   loop execute 'drop function ' || r.sig; end loop;
 end $$;
 drop table if exists public.attendance_tokens; -- imzalı (durumsuz) token modeline geçildi
@@ -2640,7 +2649,7 @@ begin
   -- Depodan çıkmış ekipmanın zimmet kaydı silinirse stok eksik kalır
   if exists (select 1 from public.reservation_equipment q join public.reservations r on r.id = q.reservation_id
              where q.custody_status = 'DELIVERED'
-               and p_id = case p_type when 'club' then r.club_id when 'event' then r.event_id when 'equipment' then q.equipment_id end) then
+               and p_id = case p_type when 'club' then r.club_id when 'event' then r.event_id when 'equipment' then q.equipment_id when 'reservation' then r.id end) then
     raise exception 'Teslim edilmiş ekipman var. Önce Salon ve zimmet ekranından iadesini alın.';
   end if;
 
@@ -2706,6 +2715,17 @@ begin
     perform public._delete_reservations(v_ids); -- salonu ve başka ekipmanı olmayan talep boş kalmasın
     delete from public.equipment where id = p_id;
 
+  elsif p_type = 'reservation' then
+    select coalesce(v.name, 'Yalnızca ekipman') || ' · ' || c.name || ' · ' || to_char(r.start_time at time zone 'Europe/Istanbul', 'DD.MM.YYYY HH24:MI') into v_name
+      from public.reservations r join public.clubs c on c.id = r.club_id left join public.venues v on v.id = r.venue_id where r.id = p_id for update of r;
+    insert into public.notifications (user_id, title, body, link, sender)
+    select distinct m.user_id, 'Rezervasyonunuz silindi', v_name, '/reservations', 'SKS Daire Başkanlığı'
+    from public.reservations r join public.club_members m on m.club_id = r.club_id and m.status = 'ACTIVE' and m.role in ('president','vice_president','committee_head')
+    where r.id = p_id and r.status <> 'REJECTED' and r.end_time > now();
+    -- Etkinlik salonu artık tutmaz; konum yazısı kalır
+    update public.events e set venue_id = null from public.reservations r where r.id = p_id and e.id = r.event_id and e.venue_id = r.venue_id;
+    perform public._delete_reservations(array[p_id]);
+
   elsif p_type = 'announcement' then
     select title into v_name from public.announcements where id = p_id for update;
     return query select 'club-media'::text, m from (select public._media_path(a.image_url) as m from public.announcements a where a.id = p_id) f where m is not null;
@@ -2744,6 +2764,50 @@ begin
 end;
 $$;
 
+-- Site görünümü: {ayar: değer} yazar, null değer varsayılana döndürür. "text:" ile başlayan ayar, arayüz metninin dillere göre yenisidir.
+-- Değer her sayfada kullanıldığı için biçimi burada denetlenir. Dönen liste, artık kullanılmayan ve depodan kaldırılacak görsellerdir.
+create function public.super_save_site(p jsonb)
+returns table (bucket text, path text) language plpgsql security definer set search_path = '' as $$
+declare
+  r record; v text; v_ok boolean; v_old text[]; v_names text;
+  v_image constant text := '^(/images/[a-z0-9_-]+\.(jpg|png)|https?://[^\s"''<>\\]+/storage/v1/object/public/club-media/[^\s"''<>\\]+)$';
+begin
+  if not public.is_super() then raise exception 'Yalnızca süper admin.'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'Geçersiz site ayarı: %', coalesce(p::text, 'boş'); end if;
+  v_old := array(select distinct public._media_path(x #>> '{}') from public.site_settings s, jsonb_path_query(s.value, '$.**') x
+                 where p ? s.key and jsonb_typeof(x) = 'string');
+  for r in select e.key, e.value, jsonb_typeof(e.value) as kind from jsonb_each(p) e loop
+    if r.kind = 'null' then
+      delete from public.site_settings where key = r.key;
+      continue;
+    end if;
+    v := r.value #>> '{}';
+    v_ok := case
+      when r.key ~ '^image_[a-z_]{1,30}$' then r.kind = 'string' and v ~ v_image
+      when r.key ~ '^link_[a-z_]{1,30}$' then r.kind = 'string' and length(v) <= 500 and v ~ '^https://[^\s"''<>\\]{3,}$'
+      when r.key = 'email' then r.kind = 'string' and v ~ '^[^@\s"''<>]{1,100}@[^@\s"''<>]{1,100}\.[a-z]{2,}$'
+      when r.key = 'phone' then r.kind = 'string' and v ~ '^[0-9+() ]{7,25}$'
+      when r.key = 'address' then r.kind = 'string' and length(trim(v)) between 5 and 300
+      when r.key = 'photos' then case when r.kind = 'array' then jsonb_array_length(r.value) <= 12 and not exists (
+        select 1 from jsonb_array_elements(r.value) x where coalesce(x->>'src', '') !~ v_image or length(trim(coalesce(x->>'alt', ''))) not between 3 and 200) end
+      when r.key ~ '^list_[a-z_]{1,30}$' then case when r.kind = 'array' then jsonb_array_length(r.value) between 1 and 60 and not exists (
+        select 1 from jsonb_array_elements(r.value) x where jsonb_typeof(x) <> 'string' or length(trim(x #>> '{}')) not between 2 and 120) end
+      when r.key like 'text:_%' and length(r.key) <= 1000 then case when r.kind = 'object' then r.value <> '{}'::jsonb and not exists (
+        select 1 from jsonb_each(r.value) x where x.key not in ('tr','az','en','ru') or jsonb_typeof(x.value) <> 'string'
+          or length(trim(x.value #>> '{}')) not between 1 and 3000) end
+    end;
+    if v_ok is not true then raise exception 'Geçersiz site ayarı: %', left(r.key, 80); end if;
+    insert into public.site_settings (key, value) values (r.key, r.value)
+    on conflict (key) do update set value = excluded.value, updated_at = now();
+  end loop;
+  select string_agg(left(regexp_replace(e.key, '^text:', ''), 120) || case when e.value = 'null'::jsonb then ' (varsayılan)' else '' end, ', ' order by e.key)
+    into v_names from jsonb_each(p) e;
+  if v_names is not null then perform public._log('site_edit', 'site', null, v_names); end if;
+  return query select 'club-media'::text, o from unnest(v_old) o
+    where o is not null and not exists (select 1 from public.site_settings s where position(o in s.value::text) > 0);
+end;
+$$;
+
 -- =====================================================================
 -- 6. YETKİLER — yazma doğrudan verilmez; RPC'ler açıkça listelenir
 -- =====================================================================
@@ -2754,12 +2818,12 @@ begin
   foreach t in array array['profiles','clubs','committees','club_members','events','event_registrations','event_feedback',
     'club_comments','venues','equipment','reservations','reservation_equipment','audit_log','announcements',
     'notifications','tasks','sks_messages','club_invites','advisor_notes','event_reviews','push_subscriptions',
-    'reservation_reviews','event_reports','club_meetings','public_profiles','event_stats','reservation_board'] loop
+    'reservation_reviews','event_reports','club_meetings','site_settings','public_profiles','event_stats','reservation_board'] loop
     execute format('revoke all on public.%I from public, anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
   end loop;
   foreach t in array array['clubs','committees','club_members','events','event_feedback','club_comments',
-    'announcements','public_profiles','event_stats'] loop
+    'announcements','site_settings','public_profiles','event_stats'] loop
     execute format('grant select on public.%I to anon', t);
   end loop;
   -- Fonksiyonlar PostgreSQL'de varsayılan olarak herkese açıktır; önce kapat
@@ -2782,7 +2846,7 @@ begin
       'delete_push_subscription','send_test_notification','take_push_queue','drop_push_endpoint','mark_sks_message_read',
       'tick','save_event_report','review_event_report','event_certificate','cancel_approved_event','sks_set_officers','save_meeting','delete_meeting',
       'sks_users','sks_set_account','is_super','super_prepare_account','super_save_user','super_password_reset','super_delete_user','super_save_club',
-      'super_save_event','super_save_announcement','super_set_video','super_delete','super_certificates','super_set_attendance') then
+      'super_save_event','super_save_announcement','super_set_video','super_delete','super_certificates','super_set_attendance','super_save_site') then
       execute format('revoke execute on function %s from public, anon', r.sig);
       execute format('grant execute on function %s to authenticated', r.sig);
     end if;
@@ -2797,7 +2861,7 @@ begin
   foreach t in array array['profiles','clubs','committees','club_members','events','event_registrations','event_feedback',
     'club_comments','venues','equipment','reservations','reservation_equipment','audit_log','announcements',
     'notifications','tasks','sks_messages','club_invites','advisor_notes','event_reviews','push_subscriptions',
-    'reservation_reviews','event_reports','club_meetings'] loop
+    'reservation_reviews','event_reports','club_meetings','site_settings'] loop
     execute format('alter table public.%I enable row level security', t);
     for r in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
       execute format('drop policy %I on public.%I', r.policyname, t);
@@ -2806,6 +2870,7 @@ begin
 end $$;
 
 create policy profiles_self on public.profiles for select to authenticated using (id = (select auth.uid()));
+create policy site_read on public.site_settings for select to anon, authenticated using (true);
 
 -- Başvuru aşamasındaki kulüpler ve belgeleri herkese açık değildir
 create policy clubs_read on public.clubs for select to anon, authenticated using (

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { eventPath, fmtDateTime } from "../lib/constants";
 import { tr } from "../lib/i18n";
+import { SITE } from "../lib/site";
 import type { EventItem } from "../lib/types";
 import { useApp } from "./ctx";
+import { EditLink, SiteImage } from "./site";
 import { Lightbox } from "./ui";
 import { Videos, clipsOf } from "./video";
 
@@ -74,7 +75,7 @@ export function PosterGallery({ events }: { events: EventItem[] }) {
 
 /** Ana sayfa vitrini: tanıtım ve öne çıkan yaklaşan etkinlikler. Otomatik geçiş durdurulabilir (WCAG 2.2.2). */
 export function HeroSlider({ featured }: { featured: EventItem[] }) {
-  const { data } = useApp();
+  const { data, site } = useApp();
   const [at, setAt] = useState(0);
   const [play, setPlay] = useState(true);
   const n = featured.length + 1;
@@ -89,6 +90,8 @@ export function HeroSlider({ featured }: { featured: EventItem[] }) {
     return () => clearInterval(t);
   }, [play, n]);
   const ev = i === 0 ? null : featured[i - 1];
+  const image = ev ? "image_event" : "image_home";
+  const builtIn = site[image] === SITE[image];
   const link = "rounded-lg px-5 py-2.5 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";
   return (
     <section
@@ -101,15 +104,22 @@ export function HeroSlider({ featured }: { featured: EventItem[] }) {
           // eslint-disable-next-line @next/next/no-img-element -- afiş Supabase Storage adresi olabilir
           <img key={ev.id} src={ev.poster_url} alt="" className="kb-fade absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <Image
-            src={ev ? "/images/kampus-senlik.jpg" : "/images/kampus-1.jpg"}
-            alt={ev ? "" : tr("KOSTÜ kampüsü ve “I love KOSTÜ” yazısı")}
+          <SiteImage
+            name={image}
+            alt={ev || !builtIn ? "" : tr("KOSTÜ kampüsü ve “I love KOSTÜ” yazısı")}
             fill
             sizes="(max-width: 1024px) 100vw, 720px"
             preload={!ev}
-            className="object-cover object-[25%_70%]"
+            className={`object-cover ${builtIn ? "object-[25%_70%]" : ""}`}
           />
         )}
+        {/* Afişli slaytta görsel etkinliğin kendi kaydından değişir */}
+        <EditLink
+          part={ev?.poster_url ? "events" : "images"}
+          q={ev?.poster_url ? ev.title : undefined}
+          label={tr("Görseli değiştir")}
+          className="absolute right-4 top-4 rounded-lg bg-navy px-3 py-2 text-white ring-1 ring-white/50 hover:bg-navy/80"
+        />
       </div>
       <div className="flex flex-col justify-center px-5 pb-16 pt-8 sm:px-10">
         {ev ? (
@@ -169,19 +179,21 @@ export function HeroSlider({ featured }: { featured: EventItem[] }) {
   );
 }
 
-/** Afiş yoksa veya yüklenemezse kampüs fotoğrafı kullanılır. whole: afiş kırpılmaz, boşluğu bulanık kopyası doldurur. zoom: tıklanınca büyür. */
+/** Afiş yoksa veya yüklenemezse sitenin etkinlik görseli kullanılır. whole: afiş kırpılmaz, boşluğu bulanık kopyası doldurur. zoom: tıklanınca büyür. */
 export function Poster({ ev, className, whole, zoom }: { ev: EventItem; className: string; whole?: boolean; zoom?: boolean }) {
-  const [failed, setFailed] = useState(false);
+  const { site } = useApp();
+  const [failed, setFailed] = useState(0); // açılmayan adres sayısı
   const [open, setOpen] = useState(false);
-  const own = !!ev.poster_url && !failed;
-  const src = own ? ev.poster_url! : "/images/kampus-kulupler.jpg";
+  const sources = [ev.poster_url, site.image_poster, SITE.image_poster].filter((x) => !!x) as string[];
+  const src = sources[Math.min(failed, sources.length - 1)];
+  const own = src === ev.poster_url;
   const fill = "absolute inset-0 h-full w-full";
   const box = `relative block w-full overflow-hidden ${className}`;
   /* eslint-disable @next/next/no-img-element -- afiş Supabase Storage adresi olabilir */
   const body = (
     <>
       {own && whole && <img src={src} alt="" loading="lazy" className={`${fill} scale-125 object-cover blur-lg`} />}
-      <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className={`${fill} ${own && whole ? "object-contain" : "object-cover"}`} />
+      <img src={src} alt="" loading="lazy" onError={() => setFailed(failed + 1)} className={`${fill} ${own && whole ? "object-contain" : "object-cover"}`} />
     </>
   );
   /* eslint-enable @next/next/no-img-element */

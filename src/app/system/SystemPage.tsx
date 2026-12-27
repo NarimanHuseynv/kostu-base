@@ -1,122 +1,77 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Pencil, Trash2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { api } from "../lib/api";
 import { CLUB_STATUS, EVENT_STATUS, eventIsOver, eventState, fmtDate, fmtDateTime } from "../lib/constants";
-import { tr, trx } from "../lib/i18n";
-import { matches } from "../lib/search";
+import { tr, trx, type Key } from "../lib/i18n";
 import { changedVideos, findVideo, videoText } from "../lib/video";
 import type { Announcement, CertificateRow, Club, EventItem } from "../lib/types";
+import { Inventory } from "../admin/tools";
+import { Users } from "../admin/Users";
 import { AnnouncementFields } from "../announcements/AnnouncementForm";
+import { Guard } from "../components/AppShell";
 import { ClubLogo } from "../components/brand";
 import { errMsg, useAct, useApp } from "../components/ctx";
 import { DeleteForm, useForm } from "../components/forms";
-import { Badge, Button, Card, Empty, ErrorBox, Modal, SectionTitle, Table, Tabs } from "../components/ui";
-import { useUrlState } from "../components/url";
+import type { SystemPart } from "../components/site";
+import { Badge, Button, Empty, ErrorBox, Modal, SectionTitle, Tabs } from "../components/ui";
 import { VideoFields } from "../components/video";
 import { EventForm, GalleryForm } from "../events/EventForm";
 import { EditClub } from "../panel/workspace";
-import { Inventory } from "./tools";
-import { Users } from "./Users";
+import { Images, Info, Texts } from "./appearance";
+import { Actions, Name, Records } from "./records";
 
-const PARTS = ["users", "clubs", "events", "venues", "announcements", "videos", "certificates"] as const;
+const PARTS: [key: SystemPart, label: Key][] = [
+  ["images", "Görseller"],
+  ["texts", "Metinler"],
+  ["info", "İletişim ve listeler"],
+  ["users", "Kullanıcılar"],
+  ["clubs", "Kulüpler"],
+  ["events", "Etkinlikler"],
+  ["venues", "Salon ve ekipman"],
+  ["announcements", "Duyurular"],
+  ["videos", "Videolar"],
+  ["certificates", "Katılım belgeleri"],
+];
 
-/** Sistem yönetimi (FG-28): süper admin her kaydı veritabanına girmeden düzeltir veya siler. Yetkiyi her işlemde veritabanı yeniden denetler. */
-export function System() {
-  const [part, setPart] = useUrlState("p", PARTS, "users");
+/** Sistem yönetimi (FG-28): süper admin siteyi ve her kaydı veritabanına girmeden değiştirir. Yetkiyi her işlemde veritabanı yeniden denetler. */
+export function SystemPage() {
+  return (
+    <Guard need="Bu sayfa yalnızca süper admine açıktır." allow={(a) => a.isSuper}>
+      <System />
+    </Guard>
+  );
+}
+
+function System() {
+  const params = useSearchParams();
+  const part = PARTS.find(([k]) => k === params.get("p"))?.[0] ?? "images";
   return (
     <div className="space-y-5">
       <SectionTitle
+        page
         title={tr("Sistem yönetimi")}
         subtitle={tr("Buradaki değişiklikler onay beklemeden geçerli olur ve denetim kaydına yazılır. Silinen kayıt geri getirilemez.")}
       />
-      <Tabs
-        value={part}
-        onChange={setPart}
-        items={[
-          { key: "users", label: tr("Kullanıcılar") },
-          { key: "clubs", label: tr("Kulüpler") },
-          { key: "events", label: tr("Etkinlikler") },
-          { key: "venues", label: tr("Salon ve ekipman") },
-          { key: "announcements", label: tr("Duyurular") },
-          { key: "videos", label: tr("Videolar") },
-          { key: "certificates", label: tr("Katılım belgeleri") },
-        ]}
-      />
-      {part === "users" && <Users />}
-      {part === "clubs" && <Clubs />}
-      {part === "events" && <Events />}
-      {part === "venues" && <Inventory />}
-      {part === "announcements" && <Announcements />}
-      {part === "videos" && <VideoList />}
-      {part === "certificates" && <Certificates />}
-    </div>
-  );
-}
-
-/** Aranabilir kayıt listesi: ilk 25 satır, gerisi istendikçe gelir. text: aramanın baktığı alanlar, filter: aramanın yanındaki seçim */
-function Records<T>({
-  items,
-  text,
-  label,
-  filter,
-  ...table
-}: {
-  items: T[];
-  text: (x: T) => (string | null | undefined)[];
-  label: string;
-  filter?: ReactNode;
-  head: string[];
-  empty: string;
-  row: (x: T) => ReactNode[];
-}) {
-  const [q, setQ] = useState("");
-  const [size, setSize] = useState(25);
-  const list = items.filter((x) => matches(q, ...text(x)));
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-3">
-        <input type="search" aria-label={label} placeholder={label} className="kb-input min-w-52 flex-1" value={q} onChange={(e) => setQ(e.target.value)} />
-        {filter}
+      {/* Sekme değişince "Düzenle" bağlantısından gelen arama (q) düşer */}
+      <Tabs value={part} onChange={(p) => window.history.replaceState(null, "", `/system?p=${p}`)} items={PARTS.map(([key, label]) => ({ key, label: trx(label) }))} />
+      <div key={params.toString()}>
+        {part === "images" && <Images />}
+        {part === "texts" && <Texts />}
+        {part === "info" && <Info />}
+        {part === "users" && <Users />}
+        {part === "clubs" && <Clubs />}
+        {part === "events" && <Events />}
+        {part === "venues" && <Inventory />}
+        {part === "announcements" && <Announcements />}
+        {part === "videos" && <VideoList />}
+        {part === "certificates" && <Certificates />}
       </div>
-      <Card className="p-2">
-        <Table head={table.head} empty={table.empty} rows={list.slice(0, size).map(table.row)} />
-      </Card>
-      {list.length > size && (
-        <p className="text-center">
-          <Button variant="secondary" onClick={() => setSize(size + 75)}>
-            {tr("Daha fazla göster ({n})", { n: list.length - size })}
-          </Button>
-        </p>
-      )}
     </div>
   );
 }
-
-/** Satırın düğmeleri; ekran okuyucu hangi kaydın düzenleneceğini de okur */
-function Actions({ name, onEdit, onDelete, children }: { name: string; onEdit: () => void; onDelete: () => void; children?: ReactNode }) {
-  return (
-    <span className="flex gap-1">
-      <Button size="sm" variant="secondary" aria-label={tr("{x} düzenle", { x: name })} onClick={onEdit}>
-        <Pencil size={14} /> {tr("Düzenle")}
-      </Button>
-      {children}
-      <Button size="sm" variant="ghost" className="!text-bad" aria-label={tr("{name} sil", { name })} onClick={onDelete}>
-        <Trash2 size={14} /> {tr("Sil")}
-      </Button>
-    </span>
-  );
-}
-
-/** Kaydın adı ve altında bir satır açıklaması */
-const Name = ({ title, sub }: { title: string; sub?: ReactNode }) => (
-  <span className="block min-w-40 font-medium text-ink">
-    {title}
-    {sub && <span className="text-mute block text-xs font-normal">{sub}</span>}
-  </span>
-);
 
 function Clubs() {
   const { data, nameOf } = useApp();

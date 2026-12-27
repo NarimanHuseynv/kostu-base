@@ -4,9 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, BookOpen, CalendarDays, ExternalLink, GraduationCap, Library, Mail, MapPin, Newspaper, Phone, UsersRound } from "lucide-react";
 import { eventIsLive, eventIsOver, eventPath, fmtDateTime, approvedOf } from "../lib/constants";
-import { KOSTU_LINKS, KOSTU_SITE, SKS, UNIVERSITY } from "../lib/kostu";
-import { tr } from "../lib/i18n";
+import { hostOf, telHref } from "../lib/site";
+import { tr, trx } from "../lib/i18n";
 import { useApp } from "./ctx";
+import { EditLink } from "./site";
 import { Todo } from "./Todo";
 import { Button, Card, EmptyState, SectionTitle } from "./ui";
 import { SubscribeButton } from "../events/Subscribe";
@@ -128,26 +129,24 @@ function HomeContent() {
 
       <QuickLinks />
 
-      <section>
-        <SectionTitle title={tr("Kampüsten")} />
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {[
-            ["kampus-kulupler", tr("Öğrenciler kulüp günlerinde")],
-            ["kampus-senlik", tr("Kampüs bahçesinde öğrenci şenliği")],
-            ["kampus-kutuphane", tr("KOSTÜ kütüphanesi")],
-          ].map(([f, alt]) => (
-            <Image
-              key={f}
-              src={`/images/${f}.jpg`}
-              alt={alt}
-              width={1200}
-              height={800}
-              sizes="(max-width: 640px) 100vw, 400px"
-              className="aspect-[3/2] w-full rounded-2xl object-cover"
-            />
-          ))}
-        </div>
-      </section>
+      {app.site.photos.length > 0 && (
+        <section>
+          <SectionTitle title={tr("Kampüsten")} action={<EditLink part="images" label={tr("Fotoğrafları düzenle")} />} />
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {app.site.photos.map((p, i) => (
+              <Image
+                key={`${i}${p.src}`}
+                src={p.src}
+                alt={trx(p.alt)}
+                width={1200}
+                height={800}
+                sizes="(max-width: 640px) 100vw, 400px"
+                className="aspect-[3/2] w-full rounded-2xl object-cover"
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -155,21 +154,22 @@ function HomeContent() {
 /** Portaldan ve üniversitenin resmî sitesinden sık gidilen yerler ile SKS'nin iletişim bilgileri */
 function QuickLinks() {
   const app = useApp();
+  const { site } = app;
   const portal = [
     ["/clubs", tr("Kulüp bul"), tr("Fakülte ve ilgi alanına göre arayın"), UsersRound],
     ["/guide#kulup-kurma", tr("Kulüp nasıl kurulur?"), tr("Yönergenin adım adım özeti"), BookOpen],
     ["/verify", tr("Belge doğrulama"), tr("Katılım belgesini kodla denetleyin"), BadgeCheck],
   ] as const;
   const official = [
-    [KOSTU_LINKS.news, tr("Üniversite haberleri"), Newspaper],
-    [KOSTU_LINKS.calendar, tr("Akademik takvim"), CalendarDays],
-    [KOSTU_LINKS.library, tr("Kütüphane"), Library],
-    [KOSTU_LINKS.units, tr("Fakülteler ve birimler"), GraduationCap],
+    [site.link_news, tr("Üniversite haberleri"), Newspaper],
+    [site.link_calendar, tr("Akademik takvim"), CalendarDays],
+    [site.link_library, tr("Kütüphane"), Library],
+    [site.link_units, tr("Fakülteler ve birimler"), GraduationCap],
   ] as const;
   const line = "kb-ring flex w-fit items-start gap-2 rounded hover:underline";
   return (
     <section>
-      <SectionTitle title={tr("Hızlı erişim")} />
+      <SectionTitle title={tr("Hızlı erişim")} action={<EditLink part="info" />} />
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-5">
           <h3 className="mb-2 font-bold text-ink">{tr("Portal")}</h3>
@@ -191,7 +191,7 @@ function QuickLinks() {
           <h3 className="mb-2 font-bold text-ink">{tr("Üniversite")}</h3>
           <ul className="divide-y divide-line">
             {official.map(([href, title, Icon]) => (
-              <li key={href}>
+              <li key={title}>
                 <a href={href} target="_blank" rel="noreferrer" className="kb-ring group flex items-center gap-3 rounded py-2.5 text-sm font-semibold text-ink">
                   <Icon size={18} className="shrink-0 text-link" />
                   <span className="min-w-0 flex-1 group-hover:underline">{title}</span>
@@ -205,14 +205,14 @@ function QuickLinks() {
           <h3 className="mb-2 font-bold text-ink">{tr("SKS Daire Başkanlığı")}</h3>
           <p className="text-sm text-soft">{tr("Kulüplerin kuruluşu, etkinlik onayı, kültür, spor ve sağlık hizmetleri için başvuru yeri.")}</p>
           <address className="mt-4 flex-1 space-y-2.5 text-sm not-italic text-soft">
-            <a href={UNIVERSITY.map} target="_blank" rel="noreferrer" className={line}>
-              <MapPin size={16} className="mt-0.5 shrink-0 text-link" /> <span className="min-w-0">{UNIVERSITY.address}</span>
+            <a href={site.link_map} target="_blank" rel="noreferrer" className={line}>
+              <MapPin size={16} className="mt-0.5 shrink-0 text-link" /> <span className="min-w-0">{site.address}</span>
             </a>
-            <a href={UNIVERSITY.tel} className={line}>
-              <Phone size={16} className="mt-0.5 shrink-0 text-link" /> {UNIVERSITY.phone}
+            <a href={telHref(site.phone)} className={line}>
+              <Phone size={16} className="mt-0.5 shrink-0 text-link" /> {site.phone}
             </a>
-            <a href={`mailto:${SKS.email}`} className={line}>
-              <Mail size={16} className="mt-0.5 shrink-0 text-link" /> <span className="min-w-0">{SKS.email}</span>
+            <a href={`mailto:${site.email}`} className={line}>
+              <Mail size={16} className="mt-0.5 shrink-0 text-link" /> <span className="min-w-0">{site.email}</span>
             </a>
           </address>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -221,8 +221,8 @@ function QuickLinks() {
                 {tr("Portala giriş")}
               </Button>
             )}
-            <a href={SKS.page} target="_blank" rel="noreferrer" className="kb-ring rounded text-sm font-medium text-link hover:underline">
-              {KOSTU_SITE.replace("https://", "")}
+            <a href={site.link_sks} target="_blank" rel="noreferrer" className="kb-ring rounded text-sm font-medium text-link hover:underline">
+              {hostOf(site.link_sks)}
             </a>
           </div>
         </Card>

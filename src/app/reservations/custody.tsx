@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { FileText, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { CUSTODY_STATUS, fmtDateTime, RES_STATUS, fmtRange } from "../lib/constants";
 import { downloadHandover } from "../lib/export";
@@ -71,17 +71,36 @@ export function EquipmentList({ reservationId }: { reservationId: number }) {
   );
 }
 
+/** Silme yalnızca süper adminde görünür: onaylanmış ayırma başka türlü geri alınamaz */
 export function ReservationRow({ id, children }: { id: number; children?: ReactNode }) {
-  const { data } = useApp();
+  const { data, isSuper, confirmAsync } = useApp();
+  const { busy, run } = useAct();
   const r = data.reservations.find((x) => x.id === id);
   if (!r) return null;
   // Gerekçeyi RLS yalnızca SKS'ye, danışmana, başkana ve yardımcısına verir; satırdaki not sistemin "etkinlik iptal edildi" açıklamasıdır
   const reason = data.resReviews.find((x) => x.reservation_id === id && x.note)?.note;
+  const name = (r.venue_id && data.venues.find((v) => v.id === r.venue_id)?.name) || tr("Yalnızca ekipman");
+  const remove = async () => {
+    const ok = await confirmAsync({
+      title: tr("Rezervasyonu sil"),
+      body: tr("{x}, {date}: salon ve ekipman bu saatte boşa çıkar, kulübün yöneticilerine bildirim gider. Bu işlem geri alınamaz.", {
+        x: name,
+        date: fmtRange(r.start_time, r.end_time),
+      }),
+      confirmText: tr("Kalıcı olarak sil"),
+      danger: true,
+    });
+    if (ok) await run(() => api.superDelete("reservation", id), tr("Rezervasyon silindi."));
+  };
   return (
     <Card className="p-4">
       <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-        <span className="min-w-0">{r.venue_id ? data.venues.find((v) => v.id === r.venue_id)?.name : tr("Yalnızca ekipman")}</span>{" "}
-        <Badge tone={RES_STATUS[r.status].tone}>{RES_STATUS[r.status].label}</Badge>
+        <span className="min-w-0">{name}</span> <Badge tone={RES_STATUS[r.status].tone}>{RES_STATUS[r.status].label}</Badge>
+        {isSuper && (
+          <Button size="sm" variant="ghost" className="ml-auto !text-bad" disabled={busy} aria-label={tr("Rezervasyonu sil: {x}", { x: name })} onClick={remove}>
+            <Trash2 size={14} /> {tr("Sil")}
+          </Button>
+        )}
       </p>
       <p className="text-mute text-sm">
         {fmtRange(r.start_time, r.end_time)} · {data.clubs.find((c) => c.id === r.club_id)?.name}

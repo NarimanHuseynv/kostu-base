@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { api } from "../lib/api";
-import { CLASS_LEVELS, CLUB_ROLE_LABELS, FACULTIES, GLOBAL_ROLE_LABELS, classLabel, fmtDate, isSksRole, withCurrent } from "../lib/constants";
+import { CLASS_LEVELS, CLUB_ROLE_LABELS, GLOBAL_ROLE_LABELS, classLabel, fmtDate, isSksRole, withCurrent } from "../lib/constants";
 import { accountSchema, parse, passwordSchema, personSchema } from "../lib/schemas";
 import { tr } from "../lib/i18n";
 import type { GlobalRole, UserRow } from "../lib/types";
@@ -231,6 +231,7 @@ function NewAccount({ onClose, onDone }: Omit<FormProps, "user">) {
 }
 
 function PersonForm({ user, onClose, onDone }: FormProps) {
+  const { site } = useApp();
   const { busy, err, submit } = useForm();
   const [f, setF] = useState({
     full_name: user.full_name,
@@ -254,7 +255,7 @@ function PersonForm({ user, onClose, onDone }: FormProps) {
         <Field label={tr("Fakülte")}>
           <select className="kb-input" value={f.faculty} onChange={set("faculty")}>
             <option value="">{tr("Seçin")}</option>
-            <Options of={withCurrent(FACULTIES, user.faculty)} />
+            <Options of={withCurrent(site.list_faculties, user.faculty)} />
           </select>
         </Field>
         <Field label={tr("Bölüm")}>

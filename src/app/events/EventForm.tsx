@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { acceptOf, api, uploadFile } from "../lib/api";
-import { EVENT_CATEGORIES, EVENT_MODES, daysUntil, defaultLocal, isoToLocal, istDay, localToIso, notesOf } from "../lib/constants";
+import { EVENT_MODES, daysUntil, defaultLocal, isoToLocal, istDay, localToIso, notesOf, withCurrent } from "../lib/constants";
 import { eventSchema, parse } from "../lib/schemas";
 import { tr } from "../lib/i18n";
 import { changedVideos, videoText } from "../lib/video";
@@ -36,7 +36,7 @@ export function EventForm({
   onClose: () => void;
 }) {
   const from = event ?? copy;
-  const { data, isSks } = useApp();
+  const { data, isSks, site } = useApp();
   const { busy, err, submit } = useForm();
   const at = (h: number) => {
     if (!day) return defaultLocal(7, h);
@@ -47,7 +47,7 @@ export function EventForm({
   const [f, setF] = useState(() => ({
     title: from?.title ?? "",
     description: from?.description ?? "",
-    category: from?.category ?? EVENT_CATEGORIES[0],
+    category: from?.category ?? site.list_event_categories[0],
     mode: from?.mode ?? EVENT_MODES[0],
     committee_id: from?.committee_id ? String(from.committee_id) : "",
     location: from?.location ?? "",
@@ -139,7 +139,7 @@ export function EventForm({
           </Field>
           <Field label={tr("Tür")} required>
             <select className="kb-input" value={f.category} onChange={set("category")}>
-              <Options of={EVENT_CATEGORIES} />
+              <Options of={withCurrent(site.list_event_categories, from?.category)} />
             </select>
           </Field>
           <Field label={tr("Ortam")} required>

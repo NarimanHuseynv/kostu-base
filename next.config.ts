@@ -31,7 +31,13 @@ const nextConfig: NextConfig = {
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
   cacheComponents: true,
   partialPrefetching: true,
-  images: { remotePatterns: [new URL("https://i.ytimg.com/vi/**")] }, // YouTube kapak görselleri
+  images: {
+    // YouTube kapakları ve süper adminin yüklediği site görselleri
+    remotePatterns: [new URL("https://i.ytimg.com/vi/**"), ...(supabase ? [new URL(`${supabase}/storage/v1/object/public/club-media/**`)] : [])],
+    dangerouslyAllowLocalIP: supabase.startsWith("http://"), // yalnızca bu bilgisayardaki Supabase ile geliştirirken
+  },
+  // Sistem yönetimi önceden SKS panelinin bir sekmesiydi
+  redirects: async () => [{ source: "/admin", has: [{ type: "query", key: "t", value: "system" }], destination: "/system", permanent: false }],
   turbopack: {
     rules: {
       "*.css": {

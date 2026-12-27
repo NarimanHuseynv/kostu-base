@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, FileText, Plus, Search, UsersRound } from "lucide-react";
 import { CLUB_STATUS, approvedOf } from "../lib/constants";
-import { SKS } from "../lib/kostu";
 import { tr, trx } from "../lib/i18n";
 import { matches } from "../lib/search";
 import type { Club } from "../lib/types";
@@ -64,7 +63,7 @@ export function ClubsPage() {
         <Link href="/guide#kulup-kurma" className={link}>
           <BookOpen size={16} className="shrink-0" /> {tr("Kulüp nasıl kurulur?")}
         </Link>
-        <a href={SKS.directive} target="_blank" rel="noreferrer" className={link}>
+        <a href={app.site.link_directive} target="_blank" rel="noreferrer" className={link}>
           <FileText size={16} className="shrink-0" /> {tr("Öğrenci kulüpleri yönergesi (kocaelisaglik.edu.tr)")}
         </a>
       </Card>

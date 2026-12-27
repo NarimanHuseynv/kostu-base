@@ -5,10 +5,8 @@ import { CalendarPlus, Check, Copy, FileCheck2, Images, ListTodo, Mail, MapPin, 
 import { api } from "../lib/api";
 import {
   ADVISOR_SCOPES,
-  CLUB_CATEGORIES,
   CLUB_ROLE_LABELS,
   CLUB_STATUS,
-  FACULTIES,
   MESSAGE_STATUS,
   SOCIAL_LABELS,
   academicTerm,
@@ -23,7 +21,6 @@ import {
   termLabel,
   withCurrent,
 } from "../lib/constants";
-import { SKS, UNIVERSITY } from "../lib/kostu";
 import { clubAdminSchema, clubInfoSchema, parse } from "../lib/schemas";
 import { tr, trx } from "../lib/i18n";
 import { changedVideos, videoText } from "../lib/video";
@@ -447,7 +444,7 @@ function ClubInfo({ club, roster, lead, audit }: { club: Club; roster: RosterRow
 const SOCIAL_KEYS = Object.keys(SOCIAL_LABELS) as SocialKey[];
 /** Süper adminde kulübün adı, kategorisi, fakültesi ve kuruluş tarihi de açılır. roster: sekreter seçilebilecek üyeler */
 export function EditClub({ club, roster, onClose }: { club: Club; roster: Pick<RosterRow, "user_id" | "full_name" | "status">[]; onClose: () => void }) {
-  const { isSuper } = useApp();
+  const { isSuper, site } = useApp();
   const { busy, err, submit } = useForm();
   const [logo, setLogo] = useState(club.logo_url);
   const [video, setVideo] = useState(() => videoText(club));
@@ -486,13 +483,13 @@ export function EditClub({ club, roster, onClose }: { club: Club; roster: Pick<R
             </Field>
             <Field label={tr("Kategori")} required>
               <select className="kb-input" value={f.category} onChange={set("category")}>
-                <Options of={withCurrent(CLUB_CATEGORIES, club.category)} />
+                <Options of={withCurrent(site.list_club_categories, club.category)} />
               </select>
             </Field>
             <Field label={tr("Fakülte")}>
               <select className="kb-input" value={f.faculty} onChange={set("faculty")}>
                 <option value="">{tr("Seçin")}</option>
-                <Options of={withCurrent(FACULTIES, club.faculty)} />
+                <Options of={withCurrent(site.list_faculties, club.faculty)} />
               </select>
             </Field>
             <Field label={tr("Kuruluş tarihi")}>
@@ -644,23 +641,24 @@ function Contact({ club, lead, advisor }: { club: Club; lead: boolean; advisor: 
 }
 
 function SksCard() {
+  const { site } = useApp();
   return (
     <Card className="mb-6 p-5">
       <h3 className="mb-3 text-lg font-bold text-ink">{tr("SKS Daire Başkanlığı")}</h3>
       <ul className="space-y-2 text-sm text-soft">
         <li className="flex items-center gap-2">
           <Mail size={15} className="text-link" />
-          <a href={`mailto:${SKS.email}`} className="kb-ring rounded hover:underline">
-            {SKS.email}
+          <a href={`mailto:${site.email}`} className="kb-ring rounded hover:underline">
+            {site.email}
           </a>
         </li>
         <li className="flex items-center gap-2">
           <Phone size={15} className="text-link" />
-          {UNIVERSITY.phone}
+          {site.phone}
         </li>
         <li className="flex items-center gap-2">
           <MapPin size={15} className="text-link" />
-          {UNIVERSITY.address}
+          {site.address}
         </li>
       </ul>
     </Card>

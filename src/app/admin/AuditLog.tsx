@@ -6,6 +6,7 @@ import { ADVISOR_SCOPES, CLUB_ROLE_LABELS, CUSTODY_STATUS, DECISION_LABELS, GLOB
 import { exportXlsx } from "../lib/export";
 import { tr, trx, type Key } from "../lib/i18n";
 import { matches } from "../lib/search";
+import { SITE_LABELS } from "../lib/site";
 import type { AuditEntry } from "../lib/types";
 import { useApp } from "../components/ctx";
 import { Button, Card, Table } from "../components/ui";
@@ -63,10 +64,12 @@ const ACTIONS: Record<string, [Group, Key]> = {
   venue_delete: ["reservation", "Mekân silindi"],
   equipment_save: ["reservation", "Ekipman kaydedildi"],
   equipment_delete: ["reservation", "Ekipman silindi"],
+  reservation_delete: ["reservation", "Rezervasyon silindi"],
   announcement: ["other", "Duyuru yayımlandı"],
   announcement_edit: ["other", "Duyuru düzenlendi"],
   announcement_delete: ["other", "Duyuru silindi"],
   comment_hide: ["other", "Yorum kaldırıldı"],
+  site_edit: ["other", "Site görünümü değişti"],
   advisor_notify: ["other", "Danışman bildirimi gönderildi"],
   account_create: ["other", "Süper admin hesap açtı"],
   account_edit: ["other", "Kişi bilgileri düzeltildi"],
@@ -88,14 +91,20 @@ function nameOf(action: string): string {
   return label ? `${trx(known[1])} · ${label}` : trx(known[1]);
 }
 
+/** Site ayarı kodla kaydedilir ("image_home"); ekranda adı yazar */
+const detailOf = (a: AuditEntry) =>
+  a.action === "site_edit"
+    ? (a.detail ?? "").replace(/\b[a-z]+(_[a-z]+)*\b/g, (k) => (Object.hasOwn(SITE_LABELS, k) ? trx(SITE_LABELS[k as keyof typeof SITE_LABELS]) : k))
+    : (a.detail ?? "");
+
 /** Kim, ne zaman, ne yaptı: kayıtlar silinemez ve değiştirilemez (SRS 3.8) */
 export function AuditLog() {
   const { data } = useApp();
   const [q, setQ] = useState("");
   const [group, setGroup] = useState<Group | "">("");
   const [size, setSize] = useState(50);
-  const list = data.audit.filter((a) => (!group || ACTIONS[a.action.split(":")[0]]?.[0] === group) && matches(q, a.actor_name, nameOf(a.action), a.detail));
-  const row = (a: AuditEntry) => [fmtDateTime(a.created_at), a.actor_name ?? tr("Sistem"), nameOf(a.action), a.detail ?? ""];
+  const list = data.audit.filter((a) => (!group || ACTIONS[a.action.split(":")[0]]?.[0] === group) && matches(q, a.actor_name, nameOf(a.action), detailOf(a)));
+  const row = (a: AuditEntry) => [fmtDateTime(a.created_at), a.actor_name ?? tr("Sistem"), nameOf(a.action), detailOf(a)];
   const head = [tr("Tarih"), tr("Kişi"), tr("İşlem"), tr("Ayrıntı")];
   return (
     <div className="space-y-3">

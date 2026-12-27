@@ -1,15 +1,24 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { tr } from "../lib/i18n";
+import { SITE } from "../lib/site";
 import type { Club } from "../lib/types";
+import { useApp } from "./ctx";
+import { SiteImage } from "./site";
 
-/** Resmî KOSTÜ amblemi (kocaelisaglik.edu.tr) */
+/** Üniversitenin amblemi (varsayılanı kocaelisaglik.edu.tr'deki resmî amblem) */
 export function Brand({ size = 40 }: { size?: number }) {
   return (
     <span className="grid shrink-0 place-items-center rounded-full bg-white" style={{ width: size, height: size }}>
-      <Image src="/images/kostu-logo.png" alt={tr("Kocaeli Sağlık ve Teknoloji Üniversitesi logosu")} width={size} height={size} loading="eager" />
+      <SiteImage
+        name="image_logo"
+        alt={tr("Kocaeli Sağlık ve Teknoloji Üniversitesi logosu")}
+        width={size}
+        height={size}
+        loading="eager"
+        className="h-full w-full rounded-full object-contain"
+      />
     </span>
   );
 }
@@ -18,30 +27,36 @@ const EDGE = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
 
 /** Üç boyutlu amblem: açılışta ve üzerine gelince bir tur döner. Kalınlığı üst üste dairelerden oluşur. */
 export function Brand3D({ size = 132 }: { size?: number }) {
-  const face = { src: "/images/kostu-logo.png", width: size, height: size, loading: "eager" } as const;
+  const face = { name: "image_logo", width: size, height: size, loading: "eager", className: "bg-white object-contain" } as const;
   return (
     <span className="kb-coin" style={{ width: size, height: size }}>
       <span>
         {EDGE.map((z) => (
           <span key={z} aria-hidden className="kb-coin-edge" style={{ transform: `translateZ(${z}px)` }} />
         ))}
-        <Image {...face} alt={tr("Kocaeli Sağlık ve Teknoloji Üniversitesi logosu")} className="bg-white" style={{ transform: "translateZ(5.5px)" }} />
-        <Image {...face} alt="" className="bg-white" style={{ transform: "rotateY(180deg) translateZ(5.5px)" }} />
+        <SiteImage {...face} alt={tr("Kocaeli Sağlık ve Teknoloji Üniversitesi logosu")} style={{ width: size, height: size, transform: "translateZ(5.5px)" }} />
+        <SiteImage {...face} style={{ width: size, height: size, transform: "rotateY(180deg) translateZ(5.5px)" }} />
       </span>
     </span>
   );
 }
 
-/** Resmî yatay logo. Lacivert yazı koyu zeminde okunmadığından orada, üniversite sitesindeki gibi beyaz kullanılır. */
+/**
+ * Yatay logo. Resmî logonun lacivert yazısı koyu zeminde okunmadığından orada, üniversite sitesindeki gibi beyaz kullanılır.
+ * Süper adminin yüklediği logo kendi renkleriyle, beyaz bir zeminde durur.
+ */
 export function BrandWide({ width = 200, white = false, lazy = false }: { width?: number; white?: boolean; lazy?: boolean }) {
+  const own = useApp().site.image_logo_wide !== SITE.image_logo_wide;
+  const height = Math.round(width * 0.554);
   return (
-    <Image
-      src="/images/kostu-logo-yatay.png"
+    <SiteImage
+      name="image_logo_wide"
       alt={tr("KOSTÜ, Kocaeli Sağlık ve Teknoloji Üniversitesi")}
       width={width}
-      height={Math.round(width * 0.554)}
+      height={height}
       loading={lazy ? "lazy" : "eager"}
-      className={white ? "brightness-0 invert" : "dark:brightness-0 dark:invert"}
+      className={own ? "rounded-lg bg-white object-contain p-2" : white ? "brightness-0 invert" : "dark:brightness-0 dark:invert"}
+      style={own ? { width, height } : undefined}
     />
   );
 }

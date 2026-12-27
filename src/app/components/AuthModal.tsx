@@ -4,8 +4,7 @@ import { useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { landingPath } from "../lib/api";
-import { CLASS_LEVELS, FACULTIES, classLabel, isStudentNo } from "../lib/constants";
-import { SKS } from "../lib/kostu";
+import { CLASS_LEVELS, classLabel, isStudentNo } from "../lib/constants";
 import { campusEmail, parse, registerSchema } from "../lib/schemas";
 import { supabase } from "../lib/supabase";
 import { BrandWide } from "./brand";
@@ -15,7 +14,7 @@ import { PasswordField } from "./password";
 import { Button, ErrorBox, Field, Modal, Options } from "./ui";
 import { tr } from "../lib/i18n";
 
-const BLANK = { full_name: "", student_no: "", faculty: FACULTIES[0], department: "", class_level: "1", email: "", password: "" };
+const BLANK = { full_name: "", student_no: "", faculty: "", department: "", class_level: "1", email: "", password: "" };
 
 export function AuthModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -30,7 +29,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
 
 /** Giriş, kayıt ve şifre yenileme isteği: hem pencerede hem /login sayfasında kullanılır */
 export function AuthForm({ onDone }: { onDone: () => void }) {
-  const { notify, reload } = useApp();
+  const { notify, reload, site } = useApp();
   const pathname = usePathname();
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
@@ -39,7 +38,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
   const [by, setBy] = useState<"student" | "staff">("student");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [f, setF] = useState(BLANK);
+  const [f, setF] = useState(() => ({ ...BLANK, faculty: site.list_faculties[0] }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const set = (k: keyof typeof BLANK) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
@@ -55,7 +54,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
         setUnconfirmed(email);
         throw new Error("E-posta adresinizi henüz onaylamadınız. Gelen kutunuzdaki bağlantıya tıklayın.");
       }
-      if (error.code === "user_banned") throw new Error("Bu hesap kapatılmış. Bilgi için sks@kocaelisaglik.edu.tr adresine yazın.");
+      if (error.code === "user_banned") throw new Error(`Bu hesap kapatılmış. Bilgi için ${site.email} adresine yazın.`);
       if (error.status !== 400) throw new Error("Giriş sunucusuna ulaşılamadı. Biraz sonra yeniden deneyin.");
     }
     return false;
@@ -204,7 +203,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
             </Field>
             <Field label={tr("Fakülte")} required>
               <select className="kb-input" value={f.faculty} onChange={set("faculty")}>
-                <Options of={FACULTIES} />
+                <Options of={site.list_faculties} />
               </select>
             </Field>
             <Field label={tr("Bölüm")} required>
@@ -230,8 +229,8 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
       </button>
       <p className="text-mute mt-4 border-t border-line pt-4 text-center text-xs">
         {tr("Hesabınıza giremiyorsanız SKS’ye yazın:")}{" "}
-        <a href={`mailto:${SKS.email}`} className="kb-ring rounded text-link underline">
-          {SKS.email}
+        <a href={`mailto:${site.email}`} className="kb-ring rounded text-link underline">
+          {site.email}
         </a>
       </p>
     </div>

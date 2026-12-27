@@ -2,7 +2,6 @@
 
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { compliance } from "../lib/compliance";
-import { SKS } from "../lib/kostu";
 import { tr } from "../lib/i18n";
 import type { Club } from "../lib/types";
 import { useApp } from "./ctx";
@@ -22,10 +21,11 @@ export function ComplianceBadge({ club }: { club: Club }) {
 }
 
 export function ComplianceList({ club }: { club: Club }) {
+  const { data, site } = useApp();
   return (
     <>
       <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-        {compliance(club, useApp().data).map((c) => (
+        {compliance(club, data).map((c) => (
           <li key={c.label} className="flex items-start gap-2 text-sm">
             {c.ok ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-ok" /> : <AlertCircle size={18} className="mt-0.5 shrink-0 text-warn" />}
             <span className="min-w-0">
@@ -39,7 +39,7 @@ export function ComplianceList({ club }: { club: Club }) {
         ))}
       </ul>
       <p className="mt-4 text-sm">
-        <a href={SKS.directive} target="_blank" rel="noreferrer" className="kb-ring rounded text-link hover:underline">
+        <a href={site.link_directive} target="_blank" rel="noreferrer" className="kb-ring rounded text-link hover:underline">
           {tr("Öğrenci kulüpleri yönergesi (kocaelisaglik.edu.tr)")}
         </a>
       </p>

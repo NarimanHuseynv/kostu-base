@@ -283,6 +283,12 @@ export interface Announcement {
   image_url?: string | null;
 }
 
+/** Süper adminin değiştirdiği site ayarı; değiştirilmeyen ayarın satırı olmaz (lib/site.ts) */
+export interface SiteRow {
+  key: string;
+  value: unknown;
+}
+
 export interface AuditEntry {
   id: number;
   actor_name: string | null;
@@ -379,6 +385,7 @@ export interface EventRosterRow {
 }
 
 export interface AppData {
+  site: SiteRow[];
   clubs: Club[];
   committees: Committee[];
   members: ClubMember[];

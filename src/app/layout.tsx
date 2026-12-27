@@ -2,19 +2,23 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Montserrat } from "next/font/google";
 import { AppShell } from "./components/AppShell";
 import { SITE_URL, getPublicData } from "./lib/public-data";
+import { siteOf } from "./lib/site";
 import "./globals.css";
 
 // Önden yüklenmez: 3G'de stil dosyasıyla bant genişliği için yarışıp ilk boyamayı geciktirir. Harf kümeleri (Türkçe, Kiril...) gerektikçe iner
 const inter = Inter({ variable: "--font-inter", display: "swap", preload: false });
 const montserrat = Montserrat({ variable: "--font-montserrat", display: "swap", preload: false }); // başlıklar
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  openGraph: { siteName: "KOSTÜ Base", locale: "tr_TR", type: "website", images: ["/images/kampus-1.jpg"] },
-  title: { default: "KOSTÜ Base | Kampüs Kulüp ve Ortak Alan Portalı", template: "%s | KOSTÜ Base" },
-  description:
-    "Kocaeli Sağlık ve Teknoloji Üniversitesi öğrenci kulüpleri, SKS onay süreçleri, servisli RSVP, dinamik QR yoklama ve ortak alan rezervasyonları için dijital kampüs portalı.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = siteOf((await getPublicData().catch(() => null))?.site);
+  return {
+    metadataBase: new URL(SITE_URL),
+    openGraph: { siteName: "KOSTÜ Base", locale: "tr_TR", type: "website", images: [site.image_home] },
+    title: { default: "KOSTÜ Base | Kampüs Kulüp ve Ortak Alan Portalı", template: "%s | KOSTÜ Base" },
+    description:
+      "Kocaeli Sağlık ve Teknoloji Üniversitesi öğrenci kulüpleri, SKS onay süreçleri, servisli RSVP, dinamik QR yoklama ve ortak alan rezervasyonları için dijital kampüs portalı.",
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [

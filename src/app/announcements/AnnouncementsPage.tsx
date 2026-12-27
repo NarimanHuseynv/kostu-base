@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { ExternalLink, Megaphone, Pin } from "lucide-react";
 import { fmtDate } from "../lib/constants";
-import { KOSTU_LINKS } from "../lib/kostu";
 import { tr } from "../lib/i18n";
 import { matches } from "../lib/search";
 import type { Announcement } from "../lib/types";
 import { useApp } from "../components/ctx";
 import { ShareButton } from "../components/share";
+import { EditLink } from "../components/site";
 import { Button, EmptyState, Lightbox, Linked, Modal, SectionTitle } from "../components/ui";
 import { UrlParam } from "../components/url";
 
@@ -53,7 +53,17 @@ function AnnouncementModal({ a, onClose }: { a: Announcement; onClose: () => voi
   const from = useSender();
   const [zoom, setZoom] = useState(false);
   return (
-    <Modal open onClose={onClose} title={a.title} footer={<ShareButton path={`/announcements?d=${a.id}`} title={a.title} />}>
+    <Modal
+      open
+      onClose={onClose}
+      title={a.title}
+      footer={
+        <div className="flex flex-wrap items-center gap-4">
+          <ShareButton path={`/announcements?d=${a.id}`} title={a.title} />
+          <EditLink part="announcements" q={a.title} />
+        </div>
+      }
+    >
       {a.image_url && (
         <button onClick={() => setZoom(true)} aria-label={tr("{x}, büyüt", { x: a.title })} className="kb-ring mb-4 block w-full overflow-hidden rounded-lg bg-wash">
           {/* eslint-disable-next-line @next/next/no-img-element -- depolama adresi */}
@@ -77,7 +87,7 @@ function AnnouncementModal({ a, onClose }: { a: Announcement; onClose: () => voi
 const PAGE = 20;
 
 export function AnnouncementsPage() {
-  const { data } = useApp();
+  const { data, site } = useApp();
   const [q, setQ] = useState("");
   const [club, setClub] = useState("");
   const [size, setSize] = useState(PAGE);
@@ -116,10 +126,10 @@ export function AnnouncementsPage() {
           {tr("{n} duyuru", { n: list.length })}
         </p>
         <p className="flex flex-wrap gap-x-5 gap-y-1">
-          <a href={KOSTU_LINKS.news} target="_blank" rel="noreferrer" className={link}>
+          <a href={site.link_news} target="_blank" rel="noreferrer" className={link}>
             {tr("Üniversite haberleri")} <ExternalLink size={13} />
           </a>
-          <a href={KOSTU_LINKS.announcements} target="_blank" rel="noreferrer" className={link}>
+          <a href={site.link_announcements} target="_blank" rel="noreferrer" className={link}>
             {tr("Üniversite duyuruları")} <ExternalLink size={13} />
           </a>
         </p>

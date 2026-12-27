@@ -7,6 +7,7 @@ import { tr } from "../../lib/i18n";
 import { ClubLogo } from "../../components/brand";
 import { useApp } from "../../components/ctx";
 import { EventInfo } from "../../components/event";
+import { EditLink } from "../../components/site";
 import { Card, SectionTitle } from "../../components/ui";
 import { Missing } from "../../components/NotFound";
 import { EventCard } from "../EventCard";
@@ -22,9 +23,12 @@ export function EventPage({ id }: { id: number }) {
     .slice(0, 4);
   return (
     <div className="space-y-6">
-      <Link href="/events" className="kb-ring inline-flex items-center gap-1.5 rounded text-sm font-medium text-link hover:underline">
-        <ArrowLeft size={15} /> {tr("Tüm etkinlikler")}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/events" className="kb-ring inline-flex items-center gap-1.5 rounded text-sm font-medium text-link hover:underline">
+          <ArrowLeft size={15} /> {tr("Tüm etkinlikler")}
+        </Link>
+        <EditLink part="events" q={ev.title} />
+      </div>
       {ev.status === "APPROVED" || isCalledOff(ev) ? (
         <EventCard ev={ev} linked={false} />
       ) : (

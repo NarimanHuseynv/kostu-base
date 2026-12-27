@@ -7,6 +7,7 @@ import { tr } from "../../lib/i18n";
 import { useApp } from "../../components/ctx";
 import { Missing } from "../../components/NotFound";
 import { ShareButton } from "../../components/share";
+import { EditLink } from "../../components/site";
 import { Badge, Card, SectionTitle } from "../../components/ui";
 import { NewsList } from "../../announcements/AnnouncementsPage";
 import { SubscribeButton } from "../../events/Subscribe";
@@ -27,7 +28,8 @@ export function ClubPage({ slug }: { slug: string }) {
         page
         title={club.name}
         action={
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <EditLink part="clubs" q={club.name} className="rounded-lg px-3 py-1.5 text-link hover:bg-wash2" />
             {club.status === "ACTIVE" && <SubscribeButton club={club} />}
             <ShareButton path={clubPath(club)} title={club.name} />
           </div>

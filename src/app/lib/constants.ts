@@ -121,26 +121,11 @@ export const MESSAGE_STATUS = states<MessageStatus>({
   CLOSED: ["Kapatıldı", "zinc"],
 });
 
-// Aşağıdaki listeler veritabanında Türkçe saklanır; ekranda trx() ile çevrilir.
-/** Resmî sitedeki akademik birimler */
-export const FACULTIES: string[] = [
-  "Mühendislik ve Doğa Bilimleri Fakültesi",
-  "Eczacılık Fakültesi",
-  "Diş Hekimliği Fakültesi",
-  "Sağlık Bilimleri Fakültesi",
-  "Sosyal ve Beşeri Bilimler Fakültesi",
-  "Avrupa Meslek Yüksekokulu",
-  "Gebze OSB Meslek Yüksekokulu",
-  "Lisansüstü Eğitim Enstitüsü",
-] satisfies Key[];
+// Aşağıdaki listeler veritabanında Türkçe saklanır; ekranda trx() ile çevrilir. Fakülte, kategori ve etkinlik türü listeleri lib/site.ts'tedir.
 /** Kayıttaki değer listede yoksa (eski kayıtlar) o da seçenek olarak kalır */
 export const withCurrent = (list: string[], current: string | null | undefined) => (current && !list.includes(current) ? [...list, current] : list);
 
 export const CLASS_LEVELS = ["Hazırlık", "1", "2", "3", "4", "5", "6"];
-
-export const CLUB_CATEGORIES: string[] = ["Teknoloji", "Bilim", "Sağlık", "Kültür & Sanat", "Spor", "Sosyal Sorumluluk", "Girişimcilik", "Genel"] satisfies Key[];
-
-export const EVENT_CATEGORIES: string[] = ["Atölye", "Seminer", "Panel", "Konferans", "Gezi", "Turnuva", "Sosyal", "Etkinlik"] satisfies Key[];
 
 export const EVENT_MODES: string[] = ["Yüz yüze", "Online"] satisfies Key[];
 

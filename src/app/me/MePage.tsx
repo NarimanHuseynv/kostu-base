@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { api } from "../lib/api";
-import { CLASS_LEVELS, CLUB_ROLE_LABELS, FACULTIES, GLOBAL_ROLE_LABELS, REG_STATUS, classLabel, eventIsOver, eventPath, fmtDate, isCalledOff, withCurrent } from "../lib/constants";
+import { CLASS_LEVELS, CLUB_ROLE_LABELS, GLOBAL_ROLE_LABELS, REG_STATUS, classLabel, eventIsOver, eventPath, fmtDate, isCalledOff, withCurrent } from "../lib/constants";
 import { downloadIcs } from "../lib/export";
 import { tr } from "../lib/i18n";
 import { Guard } from "../components/AppShell";
@@ -145,7 +145,7 @@ function Me() {
               <Field label={tr("Fakülte")} required={student}>
                 <select className="kb-input" required={student} value={f.faculty} onChange={set("faculty")}>
                   <option value="">{tr("Seçin")}</option>
-                  <Options of={withCurrent(FACULTIES, p.faculty)} />
+                  <Options of={withCurrent(app.site.list_faculties, p.faculty)} />
                 </select>
               </Field>
               <Field label={tr("Bölüm")} required={student}>

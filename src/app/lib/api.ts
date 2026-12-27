@@ -1,4 +1,5 @@
 import { OUTDATED, isSksRole } from "./constants";
+import type { ImageKey } from "./site";
 import { supabase } from "./supabase";
 import type { AppData, Certificate, CertificateRow, Decision, DocBucket, EventRosterRow, Profile, PublicProfile, RosterRow, TaskStatus, UserRow } from "./types";
 import type { changedVideos } from "./video";
@@ -17,6 +18,7 @@ import type {
 } from "./schemas";
 
 export const EMPTY: AppData = {
+  site: [],
   clubs: [],
   committees: [],
   members: [],
@@ -88,6 +90,7 @@ async function rows<T>(table: string, order: string, ascending: boolean, cap?: n
 export type DataKey = keyof AppData;
 type Scope = "public" | "auth" | "sks";
 const SOURCES: Record<DataKey, [table: string, order: string, ascending: boolean, scope: Scope, cap?: number]> = {
+  site: ["site_settings", "key", true, "public"],
   clubs: ["clubs", "name", true, "public"],
   committees: ["committees", "id", true, "public"],
   members: ["club_members", "id", true, "public"],
@@ -115,7 +118,7 @@ const SOURCES: Record<DataKey, [table: string, order: string, ascending: boolean
   audit: ["audit_log", "id", false, "sks", 1000],
 };
 /** Sonradan gelen tablolar: şema dosyası henüz yeniden çalıştırılmadıysa portal bunlarsız da açılır */
-const OPTIONAL: DataKey[] = ["invites", "advisorNotes", "reviews", "resReviews", "reports", "meetings"];
+const OPTIONAL: DataKey[] = ["site", "invites", "advisorNotes", "reviews", "resReviews", "reports", "meetings"];
 
 /** Misafir yalnızca vitrin tablolarını, oturum açan kullanıcı RLS'nin izin verdiği her şeyi okur. */
 export async function fetchBundle(profile: Profile | null, keys = Object.keys(SOURCES) as DataKey[]): Promise<Partial<AppData>> {
@@ -144,7 +147,7 @@ export async function landingPath(): Promise<string | null> {
   if (!data) return null;
   const { sub, app_metadata } = data.claims;
   const role = app_metadata?.global_role ?? (await getMyProfile())?.global_role; // veritabanı eski sürümdeyse rol JWT'de bulunmaz
-  if (role === "super_admin") return "/admin?t=system";
+  if (role === "super_admin") return "/system";
   if (role === "sks_admin") return "/admin";
   if (role === "academic_advisor") return "/advisor";
   const { data: staff } = await supabase.from("club_members").select("id").eq("user_id", sub).eq("status", "ACTIVE").neq("role", "member").limit(1);
@@ -265,6 +268,12 @@ function wakePush() {
   if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) void authFetch("/api/push/dispatch", { method: "POST" }).catch(() => undefined);
 }
 
+/** Kayıttan çıkan yüklenmiş dosyaları depodan da kaldırır; dosya silinemezse kayıt yine değişmiştir */
+async function removeFiles(files: { bucket: string; path: string }[]) {
+  const buckets = [...new Set(files.map((f) => f.bucket))];
+  await Promise.allSettled(buckets.map((b) => supabase.storage.from(b).remove(files.filter((f) => f.bucket === b).map((f) => f.path))));
+}
+
 export const api = {
   saveProfile: (p: { full_name: string; student_no: string; faculty: string; department: string; class_level: string }) =>
     rpc("create_my_profile", { p_full_name: p.full_name, p_student_no: p.student_no, p_faculty: p.faculty, p_department: p.department, p_class_level: p.class_level }),
@@ -382,11 +391,19 @@ export const api = {
     rpc("super_save_announcement", { p_id: id, p_title: title, p_body: body, p_pinned: pinned, p_expires: expires || null, p_image: image }),
   superSetVideo: (type: "club" | "event", id: number, youtube: string, instagram: string) =>
     rpc("super_set_video", { p_type: type, p_id: id, p_youtube: youtube, p_instagram: instagram }),
-  /** Kayıt silinince yüklenmiş dosyaları da depodan kaldırılır; dosya silinemezse kayıt yine silinmiştir */
-  superDelete: async (type: "club" | "event" | "venue" | "equipment" | "announcement", id: number) => {
-    const files = await rpc<{ bucket: string; path: string }[]>("super_delete", { p_type: type, p_id: id });
-    const buckets = [...new Set(files.map((f) => f.bucket))];
-    await Promise.allSettled(buckets.map((b) => supabase.storage.from(b).remove(files.filter((f) => f.bucket === b).map((f) => f.path))));
+  superDelete: async (type: "club" | "event" | "venue" | "equipment" | "announcement" | "reservation", id: number) =>
+    removeFiles(await rpc("super_delete", { p_type: type, p_id: id })),
+  /** Site ayarları (lib/site.ts): null değer varsayılana döndürür */
+  superSaveSite: async (p: Record<string, unknown>) => removeFiles(await rpc("super_save_site", { p })),
+  /** Görseli yükler ve ayara yazar; ayar yazılamazsa yüklenen dosya depoda kalmaz */
+  superSetImage: async (key: ImageKey, file: File) => {
+    const src = await uploadFile(file, "club-media");
+    try {
+      await api.superSaveSite({ [key]: src });
+    } catch (e) {
+      await removeFiles([{ bucket: "club-media", path: src.split("/club-media/")[1] }]);
+      throw e;
+    }
   },
   superCertificates: (eventId: number) => rpc<CertificateRow[]>("super_certificates", { p_event_id: eventId }),
   superSetAttendance: (regId: number, attended: boolean) => rpc("super_set_attendance", { p_reg: regId, p_attended: attended }),

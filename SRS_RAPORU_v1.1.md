@@ -4,8 +4,8 @@
 
 | Bilgi | Değer |
 | --- | --- |
-| Sürüm | 1.1.1 |
-| Tarih | 27 Aralık 2026 |
+| Sürüm | 1.1.2 |
+| Tarih | 28 Aralık 2026 |
 | Önceki sürüm | 1.0 (`SRS_RAPORU.pdf`) |
 | Kurum | Kocaeli Sağlık ve Teknoloji Üniversitesi, Mühendislik ve Doğa Bilimleri Fakültesi, Yazılım Mühendisliği |
 | Ders | YZM319 Web Programlama, 2026-2027 dönem projesi |
@@ -32,6 +32,7 @@ Bu belge v1.0'ın tamamını, değişikliklerle birlikte içerir. İşaretsiz ma
 | Veritabanı güvenlik kuralları | 3.8.1 - 3.8.6, TR-07, TR-11, TR-12 | FG-10, FG-13, 3.3.3, 3.5.4, 3.7, 3.8 |
 | Destekleyici işlevler | FG-27 | 2.2, 3.1.4, 3.9 |
 | Süper admin ve sistem yönetimi (1.1.1) | FG-28, 3.3.9, TR-13, TR-14 | 2.1, 2.3, FG-02, FG-26, 3.4, 3.8, 4.1 |
+| Site görünümünün yönetimi (1.1.2) | 3.3.10, TR-15 | 1.2, 2.2, 2.3, FG-02, FG-28, 3.3.9, 3.4, 3.8, 4.1 |
 
 ---
 
@@ -55,7 +56,7 @@ Geliştirilen KOSTÜ Base platformu;
 - Etkinlik ve kulüpler için YouTube ve Instagram videosunu, duyurular için görseli **[YENİ]**,
 - Türkçe, Azerbaycanca, İngilizce ve Rusça arayüzü, açık ve koyu temayı ve portal içi aramayı **[YENİ]**,
 - SKS'nin kullanıcı arama, rol atama ve hesap kapatma ekranını **[YENİ]**,
-- Süper adminin hesap açtığı ve bütün kayıtları yönettiği sistem yönetimi ekranını **[YENİ]** içerir.
+- Süper adminin site görünümünü, hesapları ve bütün kayıtları yönettiği sistem yönetimi ekranını **[YENİ]** içerir.
 
 **Kapsam dışı:** Üniversitenin Öğrenci İşleri Bilgi Sistemi (ÖBS) not altyapısına doğrudan veri yazma, kampüs fiziki geçiş turnikelerine donanımsal doğrudan entegrasyon ve portala video dosyası yükleme **[YENİ]** bu aşamada sistem kapsamı dışındadır.
 
@@ -121,7 +122,7 @@ KOSTÜ Base, bağımsız bir web tabanlı SaaS kampüs portalı olarak çalış�
 - Etkinlik ve kulüp videosu, duyuru görseli. **[YENİ]**
 - Dört dilli arayüz, açık ve koyu tema, Ctrl+K araması. **[YENİ]**
 - SKS kullanıcı yönetimi. **[YENİ]**
-- Süper admin için sistem yönetimi. **[YENİ]**
+- Süper admin için sistem yönetimi: site görünümü, hesaplar ve bütün kayıtlar. **[YENİ]**
 - Portal ve tarayıcı bildirimleri, etkinlik sonuç bildirimi, karar defteri, takvim aboneliği. **[YENİ]**
 
 ### 2.3 Kullanıcı özellikleri ve rol matrisi (RBAC) [DEĞİŞTİ]
@@ -165,6 +166,7 @@ v1.0'daki beş rol dokuza çıkarılmıştır. "Kulüp yöneticisi" rolü; başk
 | Hesap açma ve silme, şifre verme, SKS hesaplarını yönetme **[YENİ]** | - | - | - | - | - | - | - | - | ✓ |
 | Bütün kayıtları onaysız düzeltme ve kalıcı olarak silme **[YENİ]** | - | - | - | - | - | - | - | - | ✓ |
 | Katılım belgesini sonradan verme ve geri alma **[YENİ]** | - | - | - | - | - | - | - | - | ✓ |
+| Site görsellerini, metinlerini, iletişim bilgilerini ve listeleri değiştirme **[YENİ]** | - | - | - | - | - | - | - | - | ✓ |
 
 1. Kulüp başkanı kendi kulübünden ancak başkanlığı devrettikten sonra ayrılabilir (TR-04).
 2. SKS başvuru yapmaz; kulübü doğrudan açabilir.
@@ -229,7 +231,7 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
 ### 3.2 Fonksiyonel gereksinimler
 
 - **FG-01: Kimlik Doğrulama ve Kayıt Kısıtı:** Sistem yalnızca `@kocaelisaglik.edu.tr` ve `@ogrenci.kocaelisaglik.edu.tr` uzantılı e-posta adreslerini kabul eder. Kayıt anında Ad, Soyad, Öğrenci No, Fakülte, Bölüm, Sınıf, E-posta ve Şifre zorunludur. Format dışı adresler arayüzde ve veritabanı kısıtında engellenir.
-- **FG-02: Dinamik Rol Yönlendirmeli Tek Giriş Kapısı [DEĞİŞTİ]:** Kullanıcılar tek bir giriş ekranı üzerinden sisteme dahil olur. Arayüz, JWT yükündeki kurumsal role ve kulüp görevlerine göre kurulur: öğrenci profil menüsünü, kulüp kadrosu "Kulüp paneli", akademik danışman "Danışman paneli", SKS yetkilisi "SKS paneli" sekmesini, süper admin ayrıca "Sistem yönetimi" sekmesini görür. JWT yalnızca arayüz yönlendirmesi içindir; yetki her işlemde güncel veritabanı kaydından denetlenir, eski bir belirteç yetki kazandırmaz.
+- **FG-02: Dinamik Rol Yönlendirmeli Tek Giriş Kapısı [DEĞİŞTİ]:** Kullanıcılar tek bir giriş ekranı üzerinden sisteme dahil olur. Arayüz, JWT yükündeki kurumsal role ve kulüp görevlerine göre kurulur: öğrenci profil menüsünü, kulüp kadrosu "Kulüp paneli", akademik danışman "Danışman paneli", SKS yetkilisi "SKS paneli" sekmesini, süper admin ayrıca girişte açılan "Sistem yönetimi" sayfasını görür. JWT yalnızca arayüz yönlendirmesi içindir; yetki her işlemde güncel veritabanı kaydından denetlenir, eski bir belirteç yetki kazandırmaz.
 - **FG-03: Resmi Evrak Destekli Yeni Kulüp Başvurusu [DEĞİŞTİ]:** Öğrenci dijital kulüp kurulum başvurusu başlatır. Kulüp adı, vizyonu, kayıtlı akademik danışmanlar arasından seçilen danışman, kurucu yönetim listesi ve tüzük PDF belgesi (Supabase Storage `club-documents` sepeti) alınır. Durum `PENDING_ADVISOR` olarak işaretlenir. Bir öğrencinin sonuçlanmamış en fazla üç başvurusu olabilir.
 - **FG-04: Başvuru Değerlendirme Boru Hattı [DEĞİŞTİ]:** Başvuruyu önce seçilen akademik danışman, onun onayından sonra (`PENDING_SKS`) SKS inceler. Her iki aşamada da Onayla, Reddet (gerekçe zorunlu) ve Revizyon İste (düzeltme açıklaması zorunlu, öğrenciye evrak güncelleme hakkı açılır) aksiyonları vardır. SKS onayıyla kulüp `ACTIVE` olur, başvuran öğrenci kulüp başkanı yapılır ve `president_id` alanına bağlanır. Revizyondan sonra başvuru yeniden danışman aşamasından başlar.
 - **FG-05: Çift Yönlü Bağımsız Lojistik Destekli RSVP (Forms Katili):** Etkinliklere katılım platform üzerinden sağlanır. Öğrenci 'Katılıyorum' aksiyonunu başlattığında iki bağımsız parametreyi işaretler: 1. Gidiş Ulaşımı: [Servis / Kendi İmkânım], 2. Dönüş Ulaşımı: [Servis / Kendi İmkânım]. Katılım kaydı anlık olarak kulüp paneline işlenir.
@@ -262,9 +264,11 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
   - **Etkinlik sonuç bildirimi:** Yönerge gereği (EK-6) biten etkinliğin sonuç bildirimi 15 iş günü içinde kulüp yönetimi tarafından verilir ve SKS tarafından incelenir.
   - **Karar defteri:** Genel kurul, yönetim kurulu ve denetim kurulu toplantılarının kararları kaydedilir.
   - **Takvim aboneliği:** Etkinlik takvimi harici takvim uygulamalarından abone olunabilen bir adresle sunulur.
-- **FG-28: Süper Admin ve Sistem Yönetimi:** SKS panelindeki "Sistem yönetimi" sekmesini yalnızca süper admin görür; veritabanına girmeden bütün kayıtlar buradan yönetilir.
+- **FG-28: Süper Admin ve Sistem Yönetimi:** Menüdeki "Sistem yönetimi" sayfasını yalnızca süper admin görür; site görünümü ve bütün kayıtlar veritabanına girmeden buradan yönetilir.
+  - **Site görünümü:** Ana sayfa ve giriş sayfası görselleri, afişi olmayan etkinliğin görseli, logolar ve "Kampüsten" fotoğrafları değiştirilir. Arayüzdeki her metin dört dilde ayrı ayrı düzenlenir. Adres, telefon, e-posta ve resmî bağlantılar ile fakülte, kulüp kategorisi ve etkinlik türü listeleri güncellenir. Her ayar varsayılan değerine döndürülebilir. PDF belgelerinde resmî amblem kalır.
+  - **Kısayollar:** Süper admin; ana sayfa, kulüp, etkinlik, duyuru ve rehber sayfalarındaki "Düzenle" bağlantısıyla ilgili kayda gider.
   - **Hesaplar:** Ad soyad, kurumsal e-posta, şifre ve başlangıç rolüyle hesap açılır; personelden öğrenci numarası istenmez, kişi hemen giriş yapabilir. SKS dahil başka hesapların rolü ve bilgileri değiştirilir, hesap kapatılır, açılır veya silinir, yeni şifre verilir. Yeni şifre verilince kişinin açık oturumları kapanır.
-  - **Kayıtlar:** Kulüp, etkinlik, salon, ekipman, duyuru ve video kayıtları onaya gönderilmeden düzeltilir veya kalıcı olarak silinir. Silinen kaydın dosyaları depodan da kaldırılır; kulüp, etkinlik veya salon silinince ilgili kişilere bildirim gider.
+  - **Kayıtlar:** Kulüp, etkinlik, salon, ekipman, duyuru ve video kayıtları onaya gönderilmeden düzeltilir veya kalıcı olarak silinir; rezervasyonlar da silinebilir. Silinen kaydın dosyaları depodan da kaldırılır; kulüp, etkinlik, salon veya rezervasyon silinince ilgili kişilere bildirim gider.
   - **Katılım belgeleri:** Biten etkinliğin kesin kayıtlı katılımcısına belge verilir veya verilmiş belge geri alınır; geri alınan belgenin kodu doğrulama sayfasında geçersiz olur.
   - **Korumalar:** Süper admin kendi hesabını kapatamaz, silemez ve rolünü düşüremez. Kulüp başkanı veya danışman olan bir kişi, yerine başkası atanmadan silinemez. Kulüp ve hesap silme, kaydın adı yazılarak onaylanır. Bütün işlemler denetim izine yazılır; şifreler hiçbir kayıtta yer almaz.
 
@@ -402,13 +406,28 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
 
 **Ana akış:**
 
-1. Süper Admin 'Sistem yönetimi' sekmesinde 'Yeni hesap' düğmesine basar.
+1. Süper Admin 'Sistem yönetimi' sayfasının 'Kullanıcılar' sekmesinde 'Yeni hesap' düğmesine basar.
 2. Ad soyad, kurumsal e-posta, şifre ve başlangıç rolünü girer.
 3. Sunucu ucu, isteği yapanın kendi oturumuyla veritabanına süper admin yetkisini ve adresin uygunluğunu sorar.
 4. Veritabanı onaylarsa sunucu servis anahtarıyla hesabı açar; kişinin adı ve rolü tek kullanımlık bir anahtarla profile işlenir.
 5. İşlem denetim izine yazılır. Şifre kaydedilmez; kişiye süper admin iletir.
 
 **İstisnai akış:** Okul dışı adres, kayıtlı e-posta veya öğrenci numarası ya da kolay tahmin edilen şifre girilirse hesap açılmaz ve nedeni yazılır.
+
+#### 3.3.10 Kullanım Durumu #10: Ana Sayfa Görselinin Değiştirilmesi [YENİ]
+
+**Aktörler:** Süper Admin, Ziyaretçi, Sistem.
+**Ön koşul:** Süper admin olarak oturum açılmış olması.
+
+**Ana akış:**
+
+1. Süper Admin ana sayfadaki 'Düzenle' bağlantısına basar; 'Sistem yönetimi' sayfasının 'Görseller' sekmesi açılır.
+2. 'Görseli değiştir' düğmesiyle yeni fotoğrafı seçer.
+3. Sistem dosyayı depoya yükler, adresini site ayarına yazar ve daha önce yüklenmiş görseli depodan kaldırır.
+4. İşlem denetim izine yazılır. Ziyaretçi, sayfayı açtığında yeni görseli görür.
+
+**Alternatif akış:** 'Varsayılana dön' düğmesi portalın kendi görselini geri getirir.
+**İstisnai akış:** Dosya JPEG, PNG veya WEBP değilse ya da 5 MB'tan büyükse yüklenmez, önceki görsel yayında kalır.
 
 ### 3.4 Sınıflar / nesneler [DEĞİŞTİ]
 
@@ -427,6 +446,7 @@ Veri modelinde temel nesneler şu ilişkilerle kurgulanmıştır:
 - **Announcements [YENİ]:** Genel ve kulüp duyurularını tutar (`id`, `club_id`, `title`, `body`, `image_url`, `pinned`, `expires_at`).
 - **Tasks [YENİ]:** Komite görevlerini ve teslimlerini tutar (`id`, `club_id`, `committee_id`, `event_id`, `assignee_id`, `due_date`, `status`).
 - **AuditLog [YENİ]:** İşlem yapan kişi, işlem, hedef ve zaman bilgisini tutar.
+- **SiteSettings [YENİ]:** Süper adminin değiştirdiği görsel, metin, iletişim bilgisi ve listeleri tutar (`key`, `value`, `updated_at`). Kaydı olmayan ayar varsayılan değerini kullanır.
 - **Destekleyici nesneler [YENİ]:** Notifications, PushSubscriptions, SksMessages, AdvisorNotes, ClubInvites, EventReports, ClubMeetings, ClubComments.
 
 Katılım belgesi ayrı bir nesne değildir; yoklama kaydından istendiğinde üretilir.
@@ -482,6 +502,7 @@ Chromium, Gecko ve WebKit tabanlı tüm modern masaüstü ve mobil tarayıcılar
 - **TR-12 [YENİ]:** Sistem, istemcinin veritabanı tablolarına doğrudan yazmasına izin vermemelidir.
 - **TR-13 [YENİ]:** Sistem, süper admin olmayan birinin süper admin rolü vermesine veya süper admin hesabını değiştirmesine izin vermemelidir.
 - **TR-14 [YENİ]:** Sistem, servis anahtarını tarayıcıya gönderilen hiçbir dosyada, yanıtta veya hata mesajında bulundurmamalıdır.
+- **TR-15 [YENİ]:** Sistem, süper admin dışında kimsenin site görsellerini, metinlerini, iletişim bilgilerini ve seçenek listelerini değiştirmesine izin vermemelidir.
 
 ### 3.7 Tasarım kısıtlamaları [DEĞİŞTİ]
 
@@ -493,11 +514,11 @@ Silme operasyonlarında cascade yerine ON DELETE RESTRICT politikası uygulanara
 
 #### 3.8.1 Okuma kuralları (RLS) [YENİ]
 
-Uygulamanın 24 tablosunun tamamında RLS açıktır. Okuma yetkisi satır düzeyindedir. SKS'nin okuyabildiği her veriyi süper admin de okur:
+Uygulamanın 25 tablosunun tamamında RLS açıktır. Okuma yetkisi satır düzeyindedir. SKS'nin okuyabildiği her veriyi süper admin de okur:
 
 | Veri | Okuyabilen |
 | --- | --- |
-| Aktif kulüpler, komiteler, aktif üyelikler, yayındaki etkinlikler, süresi dolmamış duyurular, gizlenmemiş yorumlar | Herkes |
+| Aktif kulüpler, komiteler, aktif üyelikler, yayındaki etkinlikler, süresi dolmamış duyurular, gizlenmemiş yorumlar, site ayarları | Herkes |
 | Profil satırı (e-posta, öğrenci numarası, bölüm) | Kişinin kendisi |
 | Başvuru aşamasındaki kulüp ve tüzük belgesi | Başvuruyu yapan, seçilen danışman, SKS |
 | Onay bekleyen etkinlik, görevler, karar defteri, kadro davetleri | Kulüp kadrosu, danışman, SKS |
@@ -538,11 +559,11 @@ QR ve belge imza anahtarı ile bildirim gönderim anahtarı, API'ye kapalı ayr�
 
 | Sepet | İçerik | Sınır | Okuma |
 | --- | --- | --- | --- |
-| `club-media` | Afiş, galeri fotoğrafı, duyuru görseli, logo | 5 MB, JPEG/PNG/WEBP | Herkes |
+| `club-media` | Afiş, galeri fotoğrafı, duyuru görseli, logo, site görselleri | 5 MB, JPEG/PNG/WEBP | Herkes |
 | `club-documents` | Tüzük belgesi | 15 MB, PDF | Yükleyen, seçilen danışman, SKS |
 | `task-files` | Görev teslim dosyası | 10 MB, belge/görsel/arşiv | Yükleyen, kulüp kadrosu, danışman, SKS |
 
-Kullanıcı yalnızca kendi klasörüne dosya yükleyebilir; dosya silebilen tek rol süper admindir. Hesap açma ve silme, şifre verme, rol değişikliği, hesap kapatma, üye ihracı, onay ve iptal gibi yönetim işlemleri denetim izine yazılır. Denetim izi arayüzden silinemez veya düzenlenemez; yalnızca hesabını kapatan veya hesabı silinen kişinin adı KVKK gereği anonimleştirilir.
+Kullanıcı yalnızca kendi klasörüne dosya yükleyebilir; dosya silebilen tek rol süper admindir. Hesap açma ve silme, şifre verme, rol değişikliği, hesap kapatma, üye ihracı, onay, iptal ve site ayarı değişikliği gibi yönetim işlemleri denetim izine yazılır. Denetim izi arayüzden silinemez veya düzenlenemez; yalnızca hesabını kapatan veya hesabı silinen kişinin adı KVKK gereği anonimleştirilir.
 
 ### 3.9 Diğer gereksinimler [DEĞİŞTİ]
 
@@ -583,7 +604,7 @@ flowchart LR
     U10["Ön onay"]
     U11["Son onay ve zimmet"]
     U12["Kullanıcı yönetimi ve denetim izi"]
-    U13["Hesap açma, şifre verme ve bütün kayıtlar"]
+    U13["Site görünümü, hesap açma ve bütün kayıtlar"]
   end
 
   Z --> U1
@@ -721,3 +742,4 @@ Proje takviminin darlığı ve yönerge gereksinimlerinin hassasiyeti sebebiyle,
 | 1.0 | - | İlk sürüm (`SRS_RAPORU.pdf`): FG-01 - FG-16, TR-01 - TR-05 |
 | 1.1.0 | 27.12.2026 | FG-17 - FG-27 ve TR-06 - TR-12 eklendi. Rol matrisi, onay akışı, veri modeli, güvenlik kuralları ve diyagramlar güncellendi |
 | 1.1.1 | 27.12.2026 | Süper admin rolü ve sistem yönetimi: FG-28, TR-13 ve TR-14 eklendi; rol matrisi ve güvenlik kuralları güncellendi |
+| 1.1.2 | 28.12.2026 | Site görselleri, metinleri, iletişim bilgileri ve seçenek listeleri süper admine açıldı, sistem yönetimi kendi sayfasına taşındı: FG-28 genişletildi, 3.3.10 ve TR-15 eklendi |
