@@ -1,0 +1,263 @@
+@import "tailwindcss";
+
+/* =============================================================
+   KOSTÜ Base teması
+   Lacivert, yeşil ve nötr tonlar kocaelisaglik.edu.tr'den alınmıştır. Bordo vurgu yalnızca
+   --kb-accent ve --kb-accent-fill değişkenlerindedir. Metin/zemin çiftleri en az 4,5:1,
+   giriş kenarlıkları ve grafik renkleri en az 3:1 kontrast sağlar (WCAG 2.1 AA).
+   ============================================================= */
+:root {
+  color-scheme: light;
+  --kb-navy: #023b58;
+
+  --kb-page: #f8fafc;
+  --kb-surface: #ffffff;
+  --kb-raised: #ffffff;
+  --kb-wash: #f1f5f9;
+  --kb-wash2: #e4ebf2;
+  --kb-line: #dce4ec;
+  --kb-edge: #76879d;
+  --kb-ink: #0f172a;
+  --kb-soft: #334155;
+  --kb-mute: #55637a;
+
+  --kb-brand: #023b58;
+  --kb-brand-hi: #03527a;
+  --kb-link: #0a5c87;
+  --kb-pick: #e3eff6;
+  --kb-pick-line: #a8cbde;
+  --kb-ring: #0a5c87;
+  --kb-accent: #9b1b3c;
+  --kb-accent-fill: #a81e42;
+
+  --kb-ok: #03662f;
+  --kb-ok-bg: #e5f6ec;
+  --kb-ok-line: #a5d9ba;
+  --kb-warn: #854a00;
+  --kb-warn-bg: #fff3dc;
+  --kb-warn-line: #eccb88;
+  --kb-bad: #a41d22;
+  --kb-bad-bg: #fdebeb;
+  --kb-bad-line: #efb4b4;
+  --kb-vio: #5a3fb0;
+  --kb-vio-bg: #f0ecfd;
+  --kb-vio-line: #cabdf3;
+  --kb-danger: #b3261e;
+  --kb-danger-hi: #8f1d17;
+  --kb-star: #b06f06;
+
+  --kb-foot: #023b58;
+  --kb-foot-text: #e3edf3;
+  --kb-foot-mute: #b5ccd9;
+
+  /* grafik dizisi: sıra sabittir, iki temada da renk körlüğü denetiminden geçti */
+  --kb-c1: #0b6a9c;
+  --kb-c2: #04a64b;
+  --kb-c3: #7a5bd0;
+  --kb-c4: #a3174a;
+  --kb-c5: #b87408;
+  --kb-other: #76879d;
+  --kb-club-l: 0.55; /* takvimde kulüp renginin açıklığı; ton kulübe göre değişir */
+
+  --kb-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px rgb(15 23 42 / 0.05);
+  --kb-shadow-hi: 0 20px 48px rgb(15 23 42 / 0.16);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --kb-page: #0a0e13;
+  --kb-surface: #121920;
+  --kb-raised: #17202a;
+  --kb-wash: #1a242f;
+  --kb-wash2: #243241;
+  --kb-line: #273544;
+  --kb-edge: #64798f;
+  --kb-ink: #f1f5f9;
+  --kb-soft: #cbd5e1;
+  --kb-mute: #a2b3c6;
+
+  --kb-brand: #1d6f9b;
+  --kb-brand-hi: #185f86;
+  --kb-link: #7cc4ea;
+  --kb-pick: #123247;
+  --kb-pick-line: #2a5f7e;
+  --kb-ring: #7cc4ea;
+  --kb-accent: #f28ba2;
+  --kb-accent-fill: #b92d52;
+
+  --kb-ok: #63d794;
+  --kb-ok-bg: #102c1e;
+  --kb-ok-line: #235f3e;
+  --kb-warn: #f4c263;
+  --kb-warn-bg: #2f2510;
+  --kb-warn-line: #6a5320;
+  --kb-bad: #ff9d9d;
+  --kb-bad-bg: #35171a;
+  --kb-bad-line: #77333b;
+  --kb-vio: #c4b3fa;
+  --kb-vio-bg: #251f40;
+  --kb-vio-line: #4f4285;
+  --kb-danger: #c2362d;
+  --kb-danger-hi: #a32b23;
+  --kb-star: #f5b82e;
+
+  --kb-foot: #0d161e;
+  --kb-foot-text: #dbe5ec;
+  --kb-foot-mute: #a2b3c6;
+
+  --kb-c1: #3b9bd9;
+  --kb-c2: #17a350;
+  --kb-c3: #8f7be8;
+  --kb-c4: #d9568c;
+  --kb-c5: #d08a2c;
+  --kb-other: #7f93a6;
+  --kb-club-l: 0.72;
+
+  --kb-shadow: none;
+  --kb-shadow-hi: 0 20px 48px rgb(0 0 0 / 0.55);
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-*: initial; /* yalnızca tema renkleri kullanılabilir */
+  --color-white: #fff;
+  --color-black: #000;
+  --color-navy: var(--kb-navy);
+  --color-page: var(--kb-page);
+  --color-surface: var(--kb-surface);
+  --color-raised: var(--kb-raised);
+  --color-wash: var(--kb-wash);
+  --color-wash2: var(--kb-wash2);
+  --color-line: var(--kb-line);
+  --color-edge: var(--kb-edge);
+  --color-ink: var(--kb-ink);
+  --color-soft: var(--kb-soft);
+  --color-mute: var(--kb-mute);
+  --color-brand: var(--kb-brand);
+  --color-brand-hi: var(--kb-brand-hi);
+  --color-link: var(--kb-link);
+  --color-pick: var(--kb-pick);
+  --color-pick-line: var(--kb-pick-line);
+  --color-accent: var(--kb-accent);
+  --color-accent-fill: var(--kb-accent-fill);
+  --color-ok: var(--kb-ok);
+  --color-ok-bg: var(--kb-ok-bg);
+  --color-ok-line: var(--kb-ok-line);
+  --color-warn: var(--kb-warn);
+  --color-warn-bg: var(--kb-warn-bg);
+  --color-warn-line: var(--kb-warn-line);
+  --color-bad: var(--kb-bad);
+  --color-bad-bg: var(--kb-bad-bg);
+  --color-bad-line: var(--kb-bad-line);
+  --color-vio: var(--kb-vio);
+  --color-vio-bg: var(--kb-vio-bg);
+  --color-vio-line: var(--kb-vio-line);
+  --color-danger: var(--kb-danger);
+  --color-danger-hi: var(--kb-danger-hi);
+  --color-star: var(--kb-star);
+  --color-foot: var(--kb-foot);
+  --color-foot-text: var(--kb-foot-text);
+  --color-foot-mute: var(--kb-foot-mute);
+  --color-c1: var(--kb-c1);
+  --color-c5: var(--kb-c5);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-head: var(--font-montserrat), var(--font-inter), ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  *, ::before, ::after { border-color: var(--kb-line); }
+  button:not(:disabled), summary { cursor: pointer; }
+  h1, h2, h3 { font-family: var(--font-montserrat), var(--font-inter), ui-sans-serif, sans-serif; }
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: var(--kb-edge) transparent;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--kb-ink);
+  background: var(--kb-page);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: break-word; /* uzun bağlantı ve kelimeler sayfayı genişletmesin */
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: var(--kb-brand); color: #fff; }
+
+/* Türkçe dışındaki dil kayıtlıysa sözlük gelene kadar Türkçe metin gösterilmez; gecikirse 2 sn sonra yine açılır */
+@keyframes kb-reveal { from { visibility: hidden; } to { visibility: visible; } }
+html[data-wait] body { animation: kb-reveal 0s 2s both; }
+
+/* katmanda: Tailwind sınıfları ezebilsin */
+@layer components {
+.kb-card {
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-line);
+  border-radius: 1rem;
+  box-shadow: var(--kb-shadow);
+}
+.kb-card-hover { transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.kb-card-hover:hover {
+  border-color: var(--kb-pick-line);
+  transform: translateY(-2px);
+  box-shadow: var(--kb-shadow-hi);
+}
+
+/* pencere, açılır menü, bildirim */
+.kb-raised {
+  background: var(--kb-raised);
+  border: 1px solid var(--kb-line);
+  box-shadow: var(--kb-shadow-hi);
+}
+
+.kb-ring:focus-visible { outline: 3px solid var(--kb-ring); outline-offset: 2px; }
+
+.kb-input {
+  width: 100%;
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-edge);
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.875rem;
+  color: var(--kb-ink);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.kb-input::placeholder { color: var(--kb-mute); opacity: 1; }
+.kb-input:focus {
+  outline: none;
+  border-color: var(--kb-ring);
+  box-shadow: 0 0 0 1px var(--kb-ring);
+}
+.kb-input:disabled { opacity: .6; }
+select.kb-input option { background: var(--kb-raised); color: var(--kb-ink); }
+}
+
+@keyframes kb-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.kb-fade { animation: kb-fade .35s ease both; }
+
+@keyframes kb-pop { 0% { transform: scale(.96); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
+.kb-pop { animation: kb-pop .25s ease both; }
+
+/* giriş ekranındaki üç boyutlu amblem */
+@keyframes kb-coin { from { transform: rotateX(8deg) rotateY(-384deg); } }
+.kb-coin { display: block; perspective: 640px; }
+.kb-coin > span {
+  position: relative;
+  display: block;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(8deg) rotateY(-24deg);
+  transition: transform 1.4s cubic-bezier(.3, .7, .2, 1);
+  animation: kb-coin 1.8s cubic-bezier(.3, .7, .2, 1) backwards;
+}
+.kb-coin:hover > span { transform: rotateX(8deg) rotateY(336deg); }
+.kb-coin > span > * { position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; }
+.kb-coin > span > .kb-coin-edge { background: #027a37; backface-visibility: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
