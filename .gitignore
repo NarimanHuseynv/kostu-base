@@ -51,3 +51,6 @@ next-env.d.ts
 /_eski/
 *yedek*/
 *.bak
+
+.vercel
+.env*

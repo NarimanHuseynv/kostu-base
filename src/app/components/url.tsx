@@ -3,6 +3,12 @@
 import { Suspense, useEffect, useEffectEvent } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
+/** Sayfanın yolu. Vercel ana sayfayı arka planda yenilerken yolu "/index" verir; düzeltilmezse sunucunun çizdiği sayfa tarayıcınınkiyle uyuşmaz. */
+export function usePath(): string {
+  const path = usePathname();
+  return path === "/index" ? "/" : path;
+}
+
 /**
  * Adresteki parametreyi durum olarak kullanır: bildirim bağlantısı doğru sekmeyi açar, sayfa yenilenince sekme kaybolmaz.
  * Kullanan bileşen Suspense içinde olmalıdır (sayfa dosyasında).

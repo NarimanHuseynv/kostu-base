@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Bell, LogIn, LogOut, ScanLine, Search } from "lucide-react";
 import { CLUB_ROLE_LABELS, GLOBAL_ROLE_LABELS } from "../lib/constants";
 import { disablePush } from "../lib/push";
@@ -11,6 +11,7 @@ import { useApp } from "./ctx";
 import { useMenu } from "./menu";
 import { LangMenu, ThemeToggle } from "./prefs";
 import { Avatar, Button } from "./ui";
+import { usePath } from "./url";
 import { tr } from "../lib/i18n";
 
 /** Kurumsal başlık: amblem, dikey ayırıcı, portal adı ve üniversite adı */
@@ -31,7 +32,7 @@ function BrandLink({ className }: { className: string }) {
 
 export function Header() {
   const app = useApp();
-  const pathname = usePathname();
+  const pathname = usePath();
   const router = useRouter();
   const { main, staff } = useMenu();
   const { profile, staffClubIds } = app;

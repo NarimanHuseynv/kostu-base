@@ -1,0 +1,10 @@
+# Vercel CLI .gitignore'u okumaz; elle yayında bu dosyalar yüklenmesin
+.env*
+*.local.sql
+/seed_data.sql
+/SRS_RAPORU.pdf
+/_eski
+*yedek*
+*.bak
+*.tsbuildinfo
+next-env.d.ts

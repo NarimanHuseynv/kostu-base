@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { EMPTY, api, fetchBundle, getMyProfile, type DataKey } from "../lib/api";
 import { KOSTU_LINKS, KOSTU_SITE, SKS, UNIVERSITY } from "../lib/kostu";
@@ -18,6 +18,7 @@ import { useLang } from "./prefs";
 import { SearchDialog } from "./Search";
 import { ShortcutHelp, useShortcuts } from "./Shortcuts";
 import { Button, Modal } from "./ui";
+import { usePath } from "./url";
 import { ClubModal } from "../clubs/ClubModal";
 import { QrModal, ScanModal } from "../events/attendance";
 import { FeedbackModal } from "../events/FeedbackModal";
@@ -51,7 +52,7 @@ const LIVE: Record<string, DataKey[]>[] = [
 ];
 
 export function AppShell({ initial, children }: { initial: Partial<AppData> | null; children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePath();
   const lang = useLang();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [data, setData] = useState<AppData>({ ...EMPTY, ...initial });
