@@ -1,13 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, BookOpen, CalendarDays, ExternalLink, GraduationCap, Library, Mail, MapPin, Newspaper, Phone, UsersRound } from "lucide-react";
 import { eventIsLive, eventIsOver, eventPath, fmtDateTime, approvedOf } from "../lib/constants";
 import { hostOf, telHref } from "../lib/site";
 import { tr, trx } from "../lib/i18n";
 import { useApp } from "./ctx";
-import { EditLink } from "./site";
+import { EditLink, UploadedImage } from "./site";
 import { Todo } from "./Todo";
 import { Button, Card, EmptyState, SectionTitle } from "./ui";
 import { SubscribeButton } from "../events/Subscribe";
@@ -134,7 +133,7 @@ function HomeContent() {
           <SectionTitle title={tr("Kampüsten")} action={<EditLink part="images" label={tr("Fotoğrafları düzenle")} />} />
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             {app.site.photos.map((p, i) => (
-              <Image
+              <UploadedImage
                 key={`${i}${p.src}`}
                 src={p.src}
                 alt={trx(p.alt)}

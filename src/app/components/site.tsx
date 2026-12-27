@@ -8,11 +8,19 @@ import { tr } from "../lib/i18n";
 import { SITE, type ImageKey } from "../lib/site";
 import { useApp } from "./ctx";
 
-/** Süper adminin değiştirebildiği görsel. Yüklediği dosya açılmazsa sitenin kendi görseli gösterilir. */
+/** Yüklenmiş görsel: küçültülmüş hâli gelmezse dosyanın kendisi, o da açılmazsa verilen yedek gösterilir */
+export function UploadedImage({ src, fallback, alt, ...img }: { src: string; fallback?: string } & Omit<ImageProps, "src" | "onError">) {
+  const [failed, setFailed] = useState({ src, step: 0 });
+  const step = failed.src === src ? failed.step : 0; // 0: küçültülmüş, 1: dosyanın kendisi, 2: yedek
+  const last = src.startsWith("/") ? 0 : fallback ? 2 : 1;
+  return (
+    <Image {...img} src={step === 2 && fallback ? fallback : src} unoptimized={step === 1} alt={alt} onError={step < last ? () => setFailed({ src, step: step + 1 }) : undefined} />
+  );
+}
+
+/** Süper adminin değiştirebildiği görsel */
 export function SiteImage({ name, alt = "", ...img }: { name: ImageKey; alt?: string } & Omit<ImageProps, "src" | "alt" | "onError">) {
-  const src = useApp().site[name];
-  const [failed, setFailed] = useState("");
-  return <Image {...img} src={failed === src ? SITE[name] : src} alt={alt} onError={src === SITE[name] ? undefined : () => setFailed(src)} />;
+  return <UploadedImage {...img} src={useApp().site[name]} fallback={SITE[name]} alt={alt} />;
 }
 
 export type SystemPart = "images" | "texts" | "info" | "users" | "clubs" | "events" | "venues" | "announcements" | "videos" | "certificates";
