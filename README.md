@@ -5,13 +5,15 @@
   <img src="docs/banner.svg" alt="KOSTÜ Base: öğrenci toplulukları ve kulüp etkinlikleri için yönetim portalı" width="100%">
 </picture>
 
-[![Next.js](https://img.shields.io/github/package-json/dependency-version/NarimanHuseynv/kostu-base/next?style=for-the-badge&logo=nextdotjs&logoColor=white&label=Next.js&color=000000)](https://nextjs.org)
-[![Supabase](https://img.shields.io/github/package-json/dependency-version/NarimanHuseynv/kostu-base/@supabase/supabase-js?style=for-the-badge&logo=supabase&logoColor=white&label=Supabase&color=1f8a5b)](https://supabase.com)
-[![Tailwind CSS](https://img.shields.io/github/package-json/dependency-version/NarimanHuseynv/kostu-base/dev/tailwindcss?style=for-the-badge&logo=tailwindcss&logoColor=white&label=Tailwind%20CSS&color=0e7490)](https://tailwindcss.com)
-[![TypeScript](https://img.shields.io/github/package-json/dependency-version/NarimanHuseynv/kostu-base/dev/typescript?style=for-the-badge&logo=typescript&logoColor=white&label=TypeScript&color=3178c6)](https://www.typescriptlang.org)
-[![React](https://img.shields.io/github/package-json/dependency-version/NarimanHuseynv/kostu-base/react?style=for-the-badge&logo=react&logoColor=white&label=React&color=087ea4)](https://react.dev)
+[![Next.js 16](docs/rozet/nextjs.svg)](https://nextjs.org)
+[![Supabase](docs/rozet/supabase.svg)](https://supabase.com)
+[![Tailwind CSS 4](docs/rozet/tailwind.svg)](https://tailwindcss.com)
+[![TypeScript 5](docs/rozet/typescript.svg)](https://www.typescriptlang.org)
+[![React 19](docs/rozet/react.svg)](https://react.dev)
 
 **Kocaeli Sağlık ve Teknoloji Üniversitesi (KOSTÜ) öğrenci toplulukları ve kulüp etkinlikleri için geliştirilmiş modern yönetim portalı.**
+
+<a href="https://kostu-base-pi.vercel.app"><img src="docs/canli-site.svg" alt="Canlı siteyi aç: kostu-base-pi.vercel.app" height="46"></a>
 
 [Özellikler](#özellikler) · [Ekran görüntüleri](#ekran-görüntüleri) · [Roller](#roller) · [Mimari](#mimari) · [Kurulum](#kurulum) · [English](#english)
 
@@ -305,12 +307,12 @@ Kamera ve tarayıcı bildirimi HTTPS veya localhost ister.
 
 The interface is available in Turkish, Azerbaijani, English and Russian, in light and dark themes. It is built with Next.js 16, React 19, TypeScript, Tailwind CSS 4 and Supabase. Clients never write to tables directly: every write goes through a database function that checks the caller's role, and row level security filters every read.
 
-To run it, execute `supabase_schema.sql` in the Supabase SQL Editor, put your project URL and publishable key in `.env.local`, then run `npm install` and `npm run dev`.
+The live site is at [kostu-base-pi.vercel.app](https://kostu-base-pi.vercel.app). To run it yourself, execute `supabase_schema.sql` in the Supabase SQL Editor, put your project URL and publishable key in `.env.local`, then run `npm install` and `npm run dev`.
 
 ## Geliştirici
 
 **Nariman Hüseynov** – Geliştirici / Developer
 
-[![GitHub](https://img.shields.io/badge/GitHub-NarimanHuseynv-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/NarimanHuseynv)
+[![GitHub: NarimanHuseynv](docs/rozet/github.svg)](https://github.com/NarimanHuseynv)
 
 <sub>Bu bir öğrenci projesidir, üniversitenin resmî ürünü değildir. KOSTÜ adı, logosu ve kampüs fotoğrafları Kocaeli Sağlık ve Teknoloji Üniversitesi'ne aittir. Ekran görüntülerindeki hesaplar ve kayıtlar demo verisidir.</sub>
