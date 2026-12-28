@@ -196,6 +196,9 @@ body {
 @keyframes kb-reveal { from { visibility: hidden; } to { visibility: visible; } }
 html[data-wait] body { animation: kb-reveal 0s 2s both; }
 
+/* Sayfanın içeriği gelene kadar alt bilgi görünmez; yoksa ekranın ortasında belirip aşağı kayar */
+main:has([data-pending]) + footer { visibility: hidden; }
+
 /* katmanda: Tailwind sınıfları ezebilsin */
 @layer components {
 .kb-card {

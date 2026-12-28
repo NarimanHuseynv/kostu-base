@@ -74,13 +74,8 @@ const onFilm = (f: () => void) => {
   };
 };
 
-/** Varsayılan açıktır. Cihazında hareketi azaltmayı veya veri tasarrufunu seçmiş ziyaretçide, kendisi açana kadar kapalıdır (WCAG 2.2.2). */
-function filmOn(): boolean {
-  const choice = read("kb-film") ?? film;
-  if (choice) return choice === "on";
-  const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  return !net?.saveData && !net?.effectiveType?.includes("2g") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+/** Varsayılan açıktır; ziyaretçi düğmeyle kapatana kadar oynar */
+const filmOn = () => (read("kb-film") ?? film) !== "off";
 export const useFilm = () => useSyncExternalStore(onFilm, filmOn, () => true);
 /** Videoyu ziyaretçi bu sayfada kendisi mi açtı? Açılamazsa nedenini öğrenmek ister. */
 export const filmAsked = () => film === "on";

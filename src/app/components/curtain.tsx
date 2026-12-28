@@ -1,14 +1,14 @@
 "use client";
 
-// Giriş ve çıkış geçişi: perde kapanır, altında kullanıcının verisi iner ve sayfa değişir, perde açılır.
-// Kapanış ve açılış süreleri globals.css'teki .kb-curtain ile aynıdır. Veri hazırsa geçişin tamamı yaklaşık yarım saniyedir.
+// Giriş ve çıkış geçişi: perde kapanır, altında oturum ve sayfa değişir, perde açılır. Tamamı yaklaşık yarım saniyedir.
+// Kapanış ve açılış süreleri globals.css'teki .kb-curtain ile aynıdır.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "./brand";
 
 const CLOSE = 160; // ms
 const HOLD = 80; // yazının okunması için perdenin kapalı kaldığı en kısa süre
 const OPEN = 200;
-const LIMIT = 8000; // ağ çok yavaşsa perde daha fazla beklemez, iş arkada sürer. Supabase istemcisi düşen isteği 7 saniye yineler; perde hata yazısından önce açılmaz.
+const LIMIT = 6000; // ağ çok yavaşsa perde daha fazla beklemez; iş arkada sürer
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 

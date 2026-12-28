@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type React
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
-import { EMPTY, api, fetchBundle, getMyProfile, landingPath, type DataKey } from "../lib/api";
+import { EMPTY, PUBLIC_KEYS, api, fetchBundle, getMyProfile, landingPath, type DataKey } from "../lib/api";
 import { isSksRole } from "../lib/constants";
 import { disablePush } from "../lib/push";
 import { hostOf, siteOf, telHref, textsOf } from "../lib/site";
@@ -122,13 +122,18 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
   const { curtain, cover, moving } = useCurtain();
   const enter = useCallback(async () => {
     const here = window.location.pathname;
-    const [p, panel] = await Promise.all([getMyProfile(), landingPath()]);
-    // Giriş sayfasından herkes ayrılır. Kulüp kadrosu, giriş penceresini bir etkinlikten açtıysa orada kalır.
-    const target = here === "/login" ? (panel ?? "/") : panel === "/panel" && here !== "/" ? null : panel;
-    const next = target === here ? null : target;
-    if (next) router.prefetch(next);
+    const me = getMyProfile();
+    const goal = landingPath().then((panel) => {
+      // Giriş sayfasından herkes ayrılır. Kulüp kadrosu, giriş penceresini bir etkinlikten açtıysa orada kalır.
+      const target = here === "/login" ? (panel ?? "/") : panel === "/panel" && here !== "/" ? null : panel;
+      const next = target === here ? null : target;
+      if (next) router.prefetch(next);
+      return next;
+    });
+    // Veri perdeden önce iner: geçişin süresi ağın hızına bağlı değildir
+    const [p, bundle, next] = await Promise.all([me, me.then(fetchBundle), goal]);
     await cover(tr("Hoş geldiniz, {name}", { name: p?.full_name ?? "" }), next ? tr("Yönlendiriliyorsunuz…") : tr("Yükleniyor…"), async (closed) => {
-      const [bundle] = await Promise.all([fetchBundle(p), closed]);
+      await closed;
       show(p, bundle);
       if (!next) return;
       if (here === "/login")
@@ -145,10 +150,15 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
       await closed;
       const here = window.location.pathname;
       router.push("/"); // yetkili sayfadaysa, sayfa girişe yönlendirmeden önce çıkılsın
-      await Promise.all([reload(), here === "/" || moved(here)]);
+      if (here !== "/") await moved(here);
+      // Ana sayfa eldeki vitrin verisiyle hemen açılır; misafirin göreceği hâli arkada iner, inmezse sunucunun verdiği kalır
+      show(null, Object.fromEntries(PUBLIC_KEYS.map((k) => [k, data[k]])));
+      void reload(PUBLIC_KEYS).catch(() => {
+        if (!who.current) show(null, initial ?? {});
+      });
       notify(tr("Oturum kapatıldı."));
     });
-  }, [cover, reload, notify, router]);
+  }, [cover, show, reload, notify, router, data, initial]);
 
   // Canlı güncelleme (FG-05): Realtime; bağlanamayan grup dakikada bir yoklanır
   const userId = profile?.id;
@@ -305,7 +315,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
           </div>
         )}
         {waiting && (
-          <div className="grid min-h-[50vh] place-items-center text-mute" role="status">
+          <div className="grid min-h-[50vh] place-items-center text-mute" role="status" data-pending>
             <span className="flex items-center gap-2 text-sm">
               <Loader2 className="animate-spin" size={18} /> {tr("Yükleniyor…")}
             </span>
@@ -313,7 +323,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
         )}
         {/* Sayfa her zaman render edilir (Next.js anlık gezinme doğrulaması); veri gelene kadar gizli kalır */}
         <div hidden={waiting}>
-          <Suspense fallback={null}>{children}</Suspense>
+          <Suspense fallback={<span data-pending />}>{children}</Suspense>
         </div>
       </main>
 

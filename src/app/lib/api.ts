@@ -117,6 +117,8 @@ const SOURCES: Record<DataKey, [table: string, order: string, ascending: boolean
   advisorNotes: ["advisor_notes", "id", false, "auth", 200],
   audit: ["audit_log", "id", false, "sks", 1000],
 };
+/** Misafirin de okuduğu vitrin tabloları */
+export const PUBLIC_KEYS = (Object.keys(SOURCES) as DataKey[]).filter((k) => SOURCES[k][3] === "public");
 /** Sonradan gelen tablolar: şema dosyası henüz yeniden çalıştırılmadıysa portal bunlarsız da açılır */
 const OPTIONAL: DataKey[] = ["site", "invites", "advisorNotes", "reviews", "resReviews", "reports", "meetings"];
 

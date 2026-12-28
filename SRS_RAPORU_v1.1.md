@@ -274,7 +274,7 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
   - **Kayıtlar:** Kulüp, etkinlik, salon, ekipman, duyuru ve video kayıtları onaya gönderilmeden düzeltilir veya kalıcı olarak silinir; rezervasyonlar da silinebilir. Silinen kaydın dosyaları depodan da kaldırılır; kulüp, etkinlik, salon veya rezervasyon silinince ilgili kişilere bildirim gider.
   - **Katılım belgeleri:** Biten etkinliğin kesin kayıtlı katılımcısına belge verilir veya verilmiş belge geri alınır; geri alınan belgenin kodu doğrulama sayfasında geçersiz olur.
   - **Korumalar:** Süper admin kendi hesabını kapatamaz, silemez ve rolünü düşüremez. Kulüp başkanı veya danışman olan bir kişi, yerine başkası atanmadan silinemez. Kulüp ve hesap silme, kaydın adı yazılarak onaylanır. Bütün işlemler denetim izine yazılır; şifreler hiçbir kayıtta yer almaz.
-- **FG-29: Ana Sayfa Arka Plan Videosu:** Ana sayfanın arkasında üniversitenin tanıtım videoları sessiz ve sırayla döner. Üst çubuktaki tek düğme videoyu kapatır ve sayfayı durağan görünümüne döndürür; seçim tarayıcıda saklanır. Video açılamazsa veya bağlantı kesilirse sayfa kendiliğinden durağan görünüme geçer. Telefon ve tablette video yalnızca üst bölümün arkasındadır. Süper admin listeye video ekler, sırasını değiştirir, video çıkarır veya varsayılan listeye döner; liste boşsa düğme de görünmez.
+- **FG-29: Ana Sayfa Arka Plan Videosu:** Ana sayfanın arkasında üniversitenin tanıtım videoları sessiz ve sırayla döner. Video varsayılan olarak açıktır; üst çubuktaki tek düğme videoyu kapatır ve sayfayı durağan görünümüne döndürür, seçim tarayıcıda saklanır. Video açılamazsa veya bağlantı kesilirse sayfa kendiliğinden durağan görünüme geçer. Telefon ve tablette video yalnızca üst bölümün arkasındadır. Süper admin listeye video ekler, sırasını değiştirir, video çıkarır veya varsayılan listeye döner; liste boşsa düğme de görünmez.
 
 ### 3.3 Kullanım durumları (Use Cases)
 
@@ -472,7 +472,7 @@ Canlı sistem dönemsel bazda %99.5 kesintisiz erişilebilirlikle çalışacakt�
 WCAG 2.1 Level AA erişilebilirlik standartlarına uygun renk kontrastları ve semantik HTML5 etiketleri kullanılacaktır. Kritik işlemlerde en az 2 aşamalı doğrulama modalı uygulanacaktır.
 
 - Kontrast koşulu açık ve koyu temanın ikisinde de, arka plan videosu oynarken de sağlanır. **[YENİ]**
-- Cihazında hareketi azaltmayı seçmiş ziyaretçide arka plan videosu kapalı başlar, giriş ve çıkış geçişi gösterilmez. **[YENİ]**
+- Cihazında hareketi azaltmayı seçmiş ziyaretçide giriş ve çıkış geçişi gösterilmez. **[YENİ]**
 - Arama ve pencereler yalnızca klavyeyle kullanılabilir. **[YENİ]**
 - Tek tuşla çalışan kısayollar kapatılabilir (WCAG 2.1.4). **[YENİ]**
 
