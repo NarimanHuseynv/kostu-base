@@ -4,8 +4,9 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type React
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
-import { EMPTY, api, fetchBundle, getMyProfile, type DataKey } from "../lib/api";
+import { EMPTY, api, fetchBundle, getMyProfile, landingPath, type DataKey } from "../lib/api";
 import { isSksRole } from "../lib/constants";
+import { disablePush } from "../lib/push";
 import { hostOf, siteOf, telHref, textsOf } from "../lib/site";
 import { recovery, supabase } from "../lib/supabase";
 import { setTexts, tr, trx, type Key } from "../lib/i18n";
@@ -13,6 +14,7 @@ import type { AppData, ClubRole, Profile } from "../lib/types";
 import { AuthModal } from "./AuthModal";
 import { BrandWide } from "./brand";
 import { AppContext, errMsg, useApp, type AppCtx, type ConfirmOpts, type Notify } from "./ctx";
+import { moved, useCurtain } from "./curtain";
 import { Header } from "./Header";
 import { Inbox } from "./Inbox";
 import { useLang } from "./prefs";
@@ -84,20 +86,25 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), type === "error" ? 7000 : 4500);
   }, []);
 
-  const reload = useCallback(async (keys?: DataKey[]) => {
-    if (keys) {
-      const owner = who.current;
-      const part = await fetchBundle(owner, keys);
-      if (owner === who.current) setData((d) => ({ ...d, ...part })); // bu arada oturum değiştiyse eski kullanıcının verisi yazılmaz
-      return;
-    }
-    const p = await getMyProfile();
-    const bundle = await fetchBundle(p);
+  const show = useCallback((p: Profile | null, bundle: Partial<AppData>) => {
     who.current = p;
     setProfile(p);
     setData({ ...EMPTY, ...bundle });
     setLoadError("");
   }, []);
+  const reload = useCallback(
+    async (keys?: DataKey[]) => {
+      if (keys) {
+        const owner = who.current;
+        const part = await fetchBundle(owner, keys);
+        if (owner === who.current) setData((d) => ({ ...d, ...part })); // bu arada oturum değiştiyse eski kullanıcının verisi yazılmaz
+        return;
+      }
+      const p = await getMyProfile();
+      show(p, await fetchBundle(p));
+    },
+    [show],
+  );
 
   const firstLoad = useCallback(() => {
     reload()
@@ -111,6 +118,37 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
   useEffect(() => {
     if (recovery) router.replace("/login");
   }, [router]);
+
+  const { curtain, cover, moving } = useCurtain();
+  const enter = useCallback(async () => {
+    const here = window.location.pathname;
+    const [p, panel] = await Promise.all([getMyProfile(), landingPath()]);
+    // Giriş sayfasından herkes ayrılır. Kulüp kadrosu, giriş penceresini bir etkinlikten açtıysa orada kalır.
+    const target = here === "/login" ? (panel ?? "/") : panel === "/panel" && here !== "/" ? null : panel;
+    const next = target === here ? null : target;
+    if (next) router.prefetch(next);
+    await cover(tr("Hoş geldiniz, {name}", { name: p?.full_name ?? "" }), next ? tr("Yönlendiriliyorsunuz…") : tr("Yükleniyor…"), async (closed) => {
+      const [bundle] = await Promise.all([fetchBundle(p), closed]);
+      show(p, bundle);
+      if (!next) return;
+      if (here === "/login")
+        router.replace(next); // geri tuşu giriş sayfasına dönmez
+      else router.push(next);
+      await moved(here);
+    });
+  }, [cover, show, router]);
+  const leave = useCallback(async () => {
+    await cover(tr("Görüşmek üzere"), tr("Oturumunuz kapatılıyor…"), async (closed) => {
+      await disablePush().catch(() => undefined);
+      const { error } = await supabase.auth.signOut();
+      if (error) await supabase.auth.signOut({ scope: "local" }); // sunucuya ulaşılamadı; bu cihazdaki oturum yine de kapanır
+      await closed;
+      const here = window.location.pathname;
+      router.push("/"); // yetkili sayfadaysa, sayfa girişe yönlendirmeden önce çıkılsın
+      await Promise.all([reload(), here === "/" || moved(here)]);
+      notify(tr("Oturum kapatıldı."));
+    });
+  }, [cover, reload, notify, router]);
 
   // Canlı güncelleme (FG-05): Realtime; bağlanamayan grup dakikada bir yoklanır
   const userId = profile?.id;
@@ -205,6 +243,9 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
       ready: !loading && !loadError,
       profile,
       reload,
+      enter,
+      leave,
+      moving,
       notify,
       confirmAsync,
       isSks,
@@ -228,7 +269,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
         setAuthOpen(true);
       },
     };
-  }, [data, site, lang, loading, loadError, initial, profile, reload, notify, confirmAsync]);
+  }, [data, site, lang, loading, loadError, initial, profile, reload, enter, leave, moving, notify, confirmAsync]);
   useShortcuts({ search: () => ctx.openWindow("search"), help: () => ctx.openWindow("help"), inbox: () => profile && ctx.openWindow("inbox") });
 
   return (
@@ -328,6 +369,7 @@ export function AppShell({ initial, children }: { initial: Partial<AppData> | nu
           </div>
         ))}
       </div>
+      {curtain}
     </AppContext.Provider>
   );
 }

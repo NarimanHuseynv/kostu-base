@@ -2212,6 +2212,44 @@ const UI = {
     "Visitors who cannot see the photos hear the descriptions; you can write them in the other languages in the Texts tab.",
     "Описания слышат посетители с нарушением зрения; на других языках их можно задать во вкладке «Тексты».",
   ],
+  "Arka plan videosu": ["Fon videosu", "Background video", "Фоновое видео"],
+  "Arka plan videosunu kapat": ["Fon videosunu bağla", "Turn off the background video", "Выключить фоновое видео"],
+  "Arka plan videosunu aç": ["Fon videosunu aç", "Turn on the background video", "Включить фоновое видео"],
+  "Tanıtım videoları şu anda açılamıyor; sayfa durağan görünümde.": [
+    "Tanıtım videoları hazırda açılmır; səhifə videosuz göstərilir.",
+    "The videos cannot be played right now; the page is shown without them.",
+    "Видео сейчас не открываются; страница показана без них.",
+  ],
+  "Ana sayfa tanıtım videoları": ["Ana səhifənin tanıtım videoları", "Home page videos", "Видео главной страницы"],
+  "Ana sayfanın arkasında sessizce ve sırayla döner. Video ekleyin, çıkarın veya sırasını değiştirin; hepsi çıkarılırsa sayfa videosuz görünür.": [
+    "Ana səhifənin arxasında səssiz və növbə ilə göstərilir. Video əlavə edin, çıxarın və ya sırasını dəyişin; hamısı çıxarılsa, səhifə videosuz görünür.",
+    "They play silently, one after another, behind the home page. Add, remove or reorder videos; if you remove them all, the page is shown without video.",
+    "Беззвучно сменяют друг друга на фоне главной страницы. Добавляйте, убирайте и переставляйте видео; если убрать все, страница показывается без видео.",
+  ],
+  "Videoları düzenle": ["Videoları redaktə et", "Edit videos", "Изменить видео"],
+  "Video yok; ana sayfa videosuz görünüyor.": [
+    "Video yoxdur; ana səhifə videosuz görünür.",
+    "No videos; the home page is shown without video.",
+    "Видео нет; главная страница показана без видео.",
+  ],
+  "Videolar kaydedildi.": ["Videolar yadda saxlanıldı.", "Videos saved.", "Видео сохранены."],
+  "Yeni videonun adresi": ["Yeni videonun ünvanı", "Address of the new video", "Адрес нового видео"],
+  ".mp4 veya .webm ile biten adres. Kısa ve en fazla 1920×1080 bir video seçin; büyük dosya sayfayı yavaşlatır.": [
+    ".mp4 və ya .webm ilə bitən ünvan. Qısa və ən çoxu 1920×1080 video seçin; böyük fayl səhifəni yavaşladır.",
+    "An address ending in .mp4 or .webm. Pick a short video of at most 1920×1080; a large file slows the page down.",
+    "Адрес, оканчивающийся на .mp4 или .webm. Выберите короткое видео не больше 1920×1080; большой файл замедляет страницу.",
+  ],
+  "Video {n}, öne al": ["Video {n}, önə keçir", "Video {n}, move up", "Видео {n}, переместить вперёд"],
+  "Video {n}, çıkar": ["Video {n}, sil", "Video {n}, remove", "Видео {n}, убрать"],
+  "Hoş geldiniz, {name}": ["Xoş gəldiniz, {name}", "Welcome, {name}", "Добро пожаловать, {name}"],
+  "Yönlendiriliyorsunuz…": ["Yönləndirilirsiniz…", "Taking you to your page…", "Открываем вашу страницу…"],
+  "Görüşmek üzere": ["Görüşənədək", "See you soon", "До встречи"],
+  "Oturumunuz kapatılıyor…": ["Hesabdan çıxılır…", "Signing you out…", "Выполняется выход…"],
+  "Ana sayfadaki tanıtım videoları üniversitenin kendi sitesinden gelir. Üst menüdeki video düğmesiyle kapatabilirsiniz.": [
+    "Ana səhifədəki tanıtım videoları universitetin öz saytından gəlir. Yuxarı menyudakı video düyməsi ilə bağlaya bilərsiniz.",
+    "The videos on the home page come from the university’s own site. You can turn them off with the video button in the top menu.",
+    "Видео на главной странице загружаются с сайта университета. Их можно выключить кнопкой видео в верхнем меню.",
+  ],
 } as const;
 
 /** Çalışma anında gelen metinler: veritabanı ve form hataları, bildirimler. "{x}" yerine gelen değer korunur. */
@@ -3123,6 +3161,28 @@ export const MESSAGES = {
     "A list can have at most 60 lines, each between 2 and 120 characters.",
     "В списке может быть не более 60 строк, каждая от 2 до 120 символов.",
   ],
+  "Videonun .mp4 veya .webm ile biten adresini yazın. YouTube ve Instagram bağlantısı burada oynamaz.": [
+    "Videonun .mp4 və ya .webm ilə bitən ünvanını yazın. YouTube və Instagram keçidi burada oynamır.",
+    "Enter the address of the video, ending in .mp4 or .webm. YouTube and Instagram links do not play here.",
+    "Укажите адрес видео, оканчивающийся на .mp4 или .webm. Ссылки на YouTube и Instagram здесь не воспроизводятся.",
+  ],
+  "Video adresi en fazla 120 karakter olabilir.": [
+    "Videonun ünvanı ən çoxu 120 simvol ola bilər.",
+    "The video address can be at most 120 characters long.",
+    "Адрес видео может содержать не более 120 символов.",
+  ],
+  "Video bu adresten açılamadı. Adresi tarayıcıda açıp deneyin.": [
+    "Video bu ünvandan açılmadı. Ünvanı brauzerdə açıb yoxlayın.",
+    "The video could not be opened from this address. Try opening the address in your browser.",
+    "Не удалось открыть видео по этому адресу. Проверьте адрес в браузере.",
+  ],
+  "Bu video {x} çözünürlükte. En fazla 1920×1080 bir video seçin.": [
+    "Bu video {x} ölçüdədir. Ən çoxu 1920×1080 video seçin.",
+    "This video is {x}. Pick one of at most 1920×1080.",
+    "Разрешение этого видео {x}. Выберите видео не больше 1920×1080.",
+  ],
+  "Bu video listede var.": ["Bu video siyahıda var.", "This video is already in the list.", "Это видео уже есть в списке."],
+  "En fazla 12 video eklenebilir.": ["Ən çoxu 12 video əlavə edilə bilər.", "Up to 12 videos can be added.", "Можно добавить не более 12 видео."],
 } as const;
 
 export const DICT = { ...UI, ...MESSAGES };

@@ -46,6 +46,8 @@
   --kb-danger-hi: #8f1d17;
   --kb-star: #b06f06;
 
+  --kb-veil: rgb(248 250 252 / 0.9); /* ana sayfa videosunun üstündeki tül: en koyu ve en parlak karede bile yazılar 4,5:1 */
+
   --kb-foot: #023b58;
   --kb-foot-text: #e3edf3;
   --kb-foot-mute: #b5ccd9;
@@ -101,6 +103,8 @@
   --kb-danger: #c2362d;
   --kb-danger-hi: #a32b23;
   --kb-star: #f5b82e;
+
+  --kb-veil: rgb(10 14 19 / 0.8);
 
   --kb-foot: #0d161e;
   --kb-foot-text: #dbe5ec;
@@ -241,6 +245,102 @@ select.kb-input option { background: var(--kb-raised); color: var(--kb-ink); }
 
 @keyframes kb-pop { 0% { transform: scale(.96); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
 .kb-pop { animation: kb-pop .25s ease both; }
+
+/* -------------------------------------------------------------
+   Ana sayfanın arka plan videosu (components/film.tsx). Video oynadığı sürece <html> data-film taşır;
+   öznitelik yokken buradaki hiçbir katman görünmez. Kapanış hızlı, açılış yumuşaktır.
+   Dar ekranda video yalnızca vitrinin arkasındadır, geniş ekranda sabit durur ve sayfa üstünden kayar.
+   border-image katmanları ekranın iki yanına taşırır; yerleşimi ve kaydırmayı etkilemez.
+   ------------------------------------------------------------- */
+.kb-film {
+  position: absolute;
+  inset: 0 0 -3rem; /* vitrin ile sayfanın kalanı arasındaki boşluğu da kaplar */
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.kb-film video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  opacity: 0;
+}
+.kb-film video[data-on] { opacity: 1; transition: opacity .9s ease; } /* yeni video eskisinin üstünde belirir */
+.kb-film::after { content: ""; position: absolute; inset: 0; background: rgb(2 59 88 / .18); }
+
+/* Vitrinin lacivert zemini ve fotoğrafı saydamlaşır; beyaz yazıların arkasında koyu geçiş kalır */
+.kb-hero, .kb-hero-photo { transition: background-color .2s ease, opacity .2s ease; }
+.kb-hero::before, .kb-film-veil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.kb-hero::before {
+  --top: 12rem; /* yazılar başlamadan koyulaşır */
+  border-image: linear-gradient(transparent var(--top), rgb(2 59 88 / .84) calc(var(--top) + 3.5rem), rgb(2 59 88 / .84) calc(100% - 3rem), transparent) fill 0 / / 0 100vw 3rem;
+}
+/* Sayfanın kalanı kendi zemin rengini korur */
+.kb-film-veil { position: relative; }
+.kb-film-veil::before { border-image: linear-gradient(transparent, var(--kb-page) 3rem) fill 0 / / 3rem 100vw 5rem; }
+
+html:not([data-film]) .kb-film-on, html[data-film] .kb-film-off { display: none; }
+html[data-film] .kb-film, html[data-film] .kb-hero::before, html[data-film] .kb-film-veil::before { opacity: 1; transition-duration: .8s; }
+html[data-film] .kb-hero { overflow: visible; background-color: transparent; transition-duration: .8s; }
+html[data-film] .kb-hero-photo { opacity: 0; transition-duration: .8s; }
+
+@media (min-width: 40rem) {
+  .kb-film { inset: -1.75rem -1rem -3rem; } /* üst menüye ve ekranın kenarlarına kadar */
+  .kb-hero::before { --top: 16rem; }
+  html[data-film] .kb-hero-media { overflow: hidden; border-radius: 1.5rem; }
+}
+@media (min-width: 64rem) {
+  .kb-film { position: fixed; inset: 7rem 0 0; } /* üst menünün altından başlar, yüzler menünün arkasında kalmaz */
+  .kb-film::after { background: linear-gradient(90deg, rgb(2 59 88 / .84) 48%, rgb(2 59 88 / .3) 68%, rgb(2 59 88 / .12)); } /* yazılar solda */
+  .kb-hero::before { display: none; }
+  .kb-film-veil::before { border-image-source: linear-gradient(transparent, var(--kb-veil) 3rem); }
+}
+
+/* Giriş ve çıkış perdesi (components/curtain.tsx): 160 ms'de kapanır, 200 ms'de açılır */
+@keyframes kb-curtain { from { opacity: 0; } }
+@keyframes kb-curtain-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes kb-curtain-bar { from { transform: scaleX(0); } }
+.kb-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 42%, var(--kb-surface), var(--kb-page) 70%);
+  animation: kb-curtain .16s ease-out;
+  transition: opacity .2s ease-in;
+}
+.kb-curtain > div {
+  display: grid;
+  justify-items: center;
+  animation: kb-curtain-in .24s cubic-bezier(.2, .8, .2, 1) .05s backwards; /* yazılar sayfa solunca belirir, sayfa belirmeden kaybolur */
+  transition: transform .2s ease-in, opacity .1s ease-in;
+}
+.kb-curtain > div > span:last-child {
+  width: 9rem;
+  height: 3px;
+  margin-top: 1.4rem;
+  border-radius: 3px;
+  background: var(--kb-accent-fill);
+  animation: kb-curtain-bar .45s ease-out;
+}
+.kb-curtain[data-open] { opacity: 0; pointer-events: none; }
+.kb-curtain[data-open] > div { opacity: 0; transform: scale(1.04); }
 
 /* giriş ekranındaki üç boyutlu amblem */
 @keyframes kb-coin { from { transform: rotateX(8deg) rotateY(-384deg); } }

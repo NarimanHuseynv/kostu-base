@@ -22,13 +22,15 @@ export function HomeView() {
   return (
     <div className="space-y-12">
       <HeroSlider featured={featured} />
-      {app.loading ? (
-        <p role="status" className="text-mute text-sm">
-          {tr("Duyurular ve etkinlikler yükleniyor…")}
-        </p>
-      ) : (
-        <HomeContent />
-      )}
+      <div className="kb-film-veil space-y-12">
+        {app.loading ? (
+          <p role="status" className="text-mute text-sm">
+            {tr("Duyurular ve etkinlikler yükleniyor…")}
+          </p>
+        ) : (
+          <HomeContent />
+        )}
+      </div>
     </div>
   );
 }

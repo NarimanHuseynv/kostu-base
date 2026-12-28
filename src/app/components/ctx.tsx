@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useState, type RefObject } from "react";
 import type { DataKey } from "../lib/api";
 import type { Lang } from "../lib/i18n";
 import type { Site } from "../lib/site";
@@ -42,6 +42,12 @@ export interface AppCtx {
   colorOf: (id: string | null | undefined) => string;
   /** keys verilirse yalnızca o tablolar tazelenir */
   reload: (keys?: DataKey[]) => Promise<void>;
+  /** Oturum açıldıktan sonra: hoş geldiniz geçişi, kullanıcının verisi ve rolünün paneli (FG-02) */
+  enter: () => Promise<void>;
+  /** Oturumu kapatır ve ana sayfaya döner */
+  leave: () => Promise<void>;
+  /** enter veya leave sürüyor; yönlendirmeyi o yapar */
+  moving: RefObject<boolean>;
   notify: Notify;
   confirmAsync: (opts: ConfirmOpts) => Promise<boolean>;
   openClub: (clubId: number) => void;

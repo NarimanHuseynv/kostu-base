@@ -4,7 +4,7 @@
 
 | Bilgi | Değer |
 | --- | --- |
-| Sürüm | 1.1.2 |
+| Sürüm | 1.1.3 |
 | Tarih | 28 Aralık 2026 |
 | Önceki sürüm | 1.0 (`SRS_RAPORU.pdf`) |
 | Kurum | Kocaeli Sağlık ve Teknoloji Üniversitesi, Mühendislik ve Doğa Bilimleri Fakültesi, Yazılım Mühendisliği |
@@ -33,6 +33,7 @@ Bu belge v1.0'ın tamamını, değişikliklerle birlikte içerir. İşaretsiz ma
 | Destekleyici işlevler | FG-27 | 2.2, 3.1.4, 3.9 |
 | Süper admin ve sistem yönetimi (1.1.1) | FG-28, 3.3.9, TR-13, TR-14 | 2.1, 2.3, FG-02, FG-26, 3.4, 3.8, 4.1 |
 | Site görünümünün yönetimi (1.1.2) | 3.3.10, TR-15 | 1.2, 2.2, 2.3, FG-02, FG-28, 3.3.9, 3.4, 3.8, 4.1 |
+| Ana sayfa arka plan videosu, giriş ve çıkış geçişi (1.1.3) | FG-29 | 2.2, 3.1.1, 3.1.3, FG-02, FG-28, 3.4, 3.5.1, 3.5.3 |
 
 ---
 
@@ -121,6 +122,7 @@ KOSTÜ Base, bağımsız bir web tabanlı SaaS kampüs portalı olarak çalış�
 - Karekodlu PDF katılım belgesi ve herkese açık belge doğrulama. **[YENİ]**
 - Etkinlik ve kulüp videosu, duyuru görseli. **[YENİ]**
 - Dört dilli arayüz, açık ve koyu tema, Ctrl+K araması. **[YENİ]**
+- Ana sayfada kapatılabilen arka plan videosu. **[YENİ]**
 - SKS kullanıcı yönetimi. **[YENİ]**
 - Süper admin için sistem yönetimi: site görünümü, hesaplar ve bütün kayıtlar. **[YENİ]**
 - Portal ve tarayıcı bildirimleri, etkinlik sonuç bildirimi, karar defteri, takvim aboneliği. **[YENİ]**
@@ -203,7 +205,7 @@ Akademik danışmanın yetkileri yalnızca danışmanı olduğu kulüpler için 
 
 Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzler geliştirilir. Grid ve Flexbox altyapısıyla 360px mobil ekranlardan 4K monitörlere kadar esnek görüntüleme sağlanır. Saatlik rezervasyonlar için zaman çizelgesi kartları, kontenjan takibi için Tailwind progress-bar bileşenleri ve form adımları için modal/dialog pencereleri kullanılır.
 
-- Üst çubukta dil ve tema seçimi bulunur; seçimler sonraki ziyarette hatırlanır (FG-21, FG-22). **[YENİ]**
+- Üst çubukta dil ve tema seçimi, ana sayfada ayrıca arka plan videosu düğmesi bulunur; seçimler sonraki ziyarette hatırlanır (FG-21, FG-22, FG-29). **[YENİ]**
 - Bütün renkler tek bir değişken kümesinden gelir; açık ve koyu tema bu değişkenlerin iki değeridir. **[YENİ]**
 - Arama penceresi `Ctrl+K` (macOS'ta `Cmd+K`) veya `/`, kısayol listesi `?` tuşuyla açılır (FG-23). **[YENİ]**
 
@@ -223,6 +225,7 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
 - **Tarayıcı Bildirimi:** `web-push` ve service worker. **[YENİ]**
 - **İkon Seti:** Görsel arayüz bütünlüğü için `lucide-react`.
 - **YouTube ve Instagram gömülü oynatıcıları:** `youtube-nocookie.com` ve `instagram.com` çerçeveleri; yalnızca kullanıcı oynat düğmesine basınca yüklenir. **[YENİ]**
+- **Üniversitenin tanıtım videoları:** Ana sayfanın arka planında `kocaelisaglik.edu.tr` adresinden akar, portala kopyalanmaz (FG-29). **[YENİ]**
 
 #### 3.1.4 İletişim arabirimleri [DEĞİŞTİ]
 
@@ -231,7 +234,7 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
 ### 3.2 Fonksiyonel gereksinimler
 
 - **FG-01: Kimlik Doğrulama ve Kayıt Kısıtı:** Sistem yalnızca `@kocaelisaglik.edu.tr` ve `@ogrenci.kocaelisaglik.edu.tr` uzantılı e-posta adreslerini kabul eder. Kayıt anında Ad, Soyad, Öğrenci No, Fakülte, Bölüm, Sınıf, E-posta ve Şifre zorunludur. Format dışı adresler arayüzde ve veritabanı kısıtında engellenir.
-- **FG-02: Dinamik Rol Yönlendirmeli Tek Giriş Kapısı [DEĞİŞTİ]:** Kullanıcılar tek bir giriş ekranı üzerinden sisteme dahil olur. Arayüz, JWT yükündeki kurumsal role ve kulüp görevlerine göre kurulur: öğrenci profil menüsünü, kulüp kadrosu "Kulüp paneli", akademik danışman "Danışman paneli", SKS yetkilisi "SKS paneli" sekmesini, süper admin ayrıca girişte açılan "Sistem yönetimi" sayfasını görür. JWT yalnızca arayüz yönlendirmesi içindir; yetki her işlemde güncel veritabanı kaydından denetlenir, eski bir belirteç yetki kazandırmaz.
+- **FG-02: Dinamik Rol Yönlendirmeli Tek Giriş Kapısı [DEĞİŞTİ]:** Kullanıcılar tek bir giriş ekranı üzerinden sisteme dahil olur. Arayüz, JWT yükündeki kurumsal role ve kulüp görevlerine göre kurulur: öğrenci profil menüsünü, kulüp kadrosu "Kulüp paneli", akademik danışman "Danışman paneli", SKS yetkilisi "SKS paneli" sekmesini, süper admin ayrıca girişte açılan "Sistem yönetimi" sayfasını görür. JWT yalnızca arayüz yönlendirmesi içindir; yetki her işlemde güncel veritabanı kaydından denetlenir, eski bir belirteç yetki kazandırmaz. Giriş ve çıkışta sayfa, yaklaşık yarım saniyelik bir geçiş ekranının arkasında değişir.
 - **FG-03: Resmi Evrak Destekli Yeni Kulüp Başvurusu [DEĞİŞTİ]:** Öğrenci dijital kulüp kurulum başvurusu başlatır. Kulüp adı, vizyonu, kayıtlı akademik danışmanlar arasından seçilen danışman, kurucu yönetim listesi ve tüzük PDF belgesi (Supabase Storage `club-documents` sepeti) alınır. Durum `PENDING_ADVISOR` olarak işaretlenir. Bir öğrencinin sonuçlanmamış en fazla üç başvurusu olabilir.
 - **FG-04: Başvuru Değerlendirme Boru Hattı [DEĞİŞTİ]:** Başvuruyu önce seçilen akademik danışman, onun onayından sonra (`PENDING_SKS`) SKS inceler. Her iki aşamada da Onayla, Reddet (gerekçe zorunlu) ve Revizyon İste (düzeltme açıklaması zorunlu, öğrenciye evrak güncelleme hakkı açılır) aksiyonları vardır. SKS onayıyla kulüp `ACTIVE` olur, başvuran öğrenci kulüp başkanı yapılır ve `president_id` alanına bağlanır. Revizyondan sonra başvuru yeniden danışman aşamasından başlar.
 - **FG-05: Çift Yönlü Bağımsız Lojistik Destekli RSVP (Forms Katili):** Etkinliklere katılım platform üzerinden sağlanır. Öğrenci 'Katılıyorum' aksiyonunu başlattığında iki bağımsız parametreyi işaretler: 1. Gidiş Ulaşımı: [Servis / Kendi İmkânım], 2. Dönüş Ulaşımı: [Servis / Kendi İmkânım]. Katılım kaydı anlık olarak kulüp paneline işlenir.
@@ -265,12 +268,13 @@ Tailwind CSS kullanılarak Responsive (mobil öncelikli, mobile first) arayüzle
   - **Karar defteri:** Genel kurul, yönetim kurulu ve denetim kurulu toplantılarının kararları kaydedilir.
   - **Takvim aboneliği:** Etkinlik takvimi harici takvim uygulamalarından abone olunabilen bir adresle sunulur.
 - **FG-28: Süper Admin ve Sistem Yönetimi:** Menüdeki "Sistem yönetimi" sayfasını yalnızca süper admin görür; site görünümü ve bütün kayıtlar veritabanına girmeden buradan yönetilir.
-  - **Site görünümü:** Ana sayfa ve giriş sayfası görselleri, afişi olmayan etkinliğin görseli, logolar ve "Kampüsten" fotoğrafları değiştirilir. Arayüzdeki her metin dört dilde ayrı ayrı düzenlenir. Adres, telefon, e-posta ve resmî bağlantılar ile fakülte, kulüp kategorisi ve etkinlik türü listeleri güncellenir. Her ayar varsayılan değerine döndürülebilir. PDF belgelerinde resmî amblem kalır.
+  - **Site görünümü:** Ana sayfa ve giriş sayfası görselleri, ana sayfanın arka plan videoları, afişi olmayan etkinliğin görseli, logolar ve "Kampüsten" fotoğrafları değiştirilir. Arayüzdeki her metin dört dilde ayrı ayrı düzenlenir. Adres, telefon, e-posta ve resmî bağlantılar ile fakülte, kulüp kategorisi ve etkinlik türü listeleri güncellenir. Her ayar varsayılan değerine döndürülebilir. PDF belgelerinde resmî amblem kalır.
   - **Kısayollar:** Süper admin; ana sayfa, kulüp, etkinlik, duyuru ve rehber sayfalarındaki "Düzenle" bağlantısıyla ilgili kayda gider.
   - **Hesaplar:** Ad soyad, kurumsal e-posta, şifre ve başlangıç rolüyle hesap açılır; personelden öğrenci numarası istenmez, kişi hemen giriş yapabilir. SKS dahil başka hesapların rolü ve bilgileri değiştirilir, hesap kapatılır, açılır veya silinir, yeni şifre verilir. Yeni şifre verilince kişinin açık oturumları kapanır.
   - **Kayıtlar:** Kulüp, etkinlik, salon, ekipman, duyuru ve video kayıtları onaya gönderilmeden düzeltilir veya kalıcı olarak silinir; rezervasyonlar da silinebilir. Silinen kaydın dosyaları depodan da kaldırılır; kulüp, etkinlik, salon veya rezervasyon silinince ilgili kişilere bildirim gider.
   - **Katılım belgeleri:** Biten etkinliğin kesin kayıtlı katılımcısına belge verilir veya verilmiş belge geri alınır; geri alınan belgenin kodu doğrulama sayfasında geçersiz olur.
   - **Korumalar:** Süper admin kendi hesabını kapatamaz, silemez ve rolünü düşüremez. Kulüp başkanı veya danışman olan bir kişi, yerine başkası atanmadan silinemez. Kulüp ve hesap silme, kaydın adı yazılarak onaylanır. Bütün işlemler denetim izine yazılır; şifreler hiçbir kayıtta yer almaz.
+- **FG-29: Ana Sayfa Arka Plan Videosu:** Ana sayfanın arkasında üniversitenin tanıtım videoları sessiz ve sırayla döner. Üst çubuktaki tek düğme videoyu kapatır ve sayfayı durağan görünümüne döndürür; seçim tarayıcıda saklanır. Video açılamazsa veya bağlantı kesilirse sayfa kendiliğinden durağan görünüme geçer. Telefon ve tablette video yalnızca üst bölümün arkasındadır. Süper admin listeye video ekler, sırasını değiştirir, video çıkarır veya varsayılan listeye döner; liste boşsa düğme de görünmez.
 
 ### 3.3 Kullanım durumları (Use Cases)
 
@@ -446,16 +450,18 @@ Veri modelinde temel nesneler şu ilişkilerle kurgulanmıştır:
 - **Announcements [YENİ]:** Genel ve kulüp duyurularını tutar (`id`, `club_id`, `title`, `body`, `image_url`, `pinned`, `expires_at`).
 - **Tasks [YENİ]:** Komite görevlerini ve teslimlerini tutar (`id`, `club_id`, `committee_id`, `event_id`, `assignee_id`, `due_date`, `status`).
 - **AuditLog [YENİ]:** İşlem yapan kişi, işlem, hedef ve zaman bilgisini tutar.
-- **SiteSettings [YENİ]:** Süper adminin değiştirdiği görsel, metin, iletişim bilgisi ve listeleri tutar (`key`, `value`, `updated_at`). Kaydı olmayan ayar varsayılan değerini kullanır.
+- **SiteSettings [YENİ]:** Süper adminin değiştirdiği görsel, video, metin, iletişim bilgisi ve listeleri tutar (`key`, `value`, `updated_at`). Kaydı olmayan ayar varsayılan değerini kullanır.
 - **Destekleyici nesneler [YENİ]:** Notifications, PushSubscriptions, SksMessages, AdvisorNotes, ClubInvites, EventReports, ClubMeetings, ClubComments.
 
 Katılım belgesi ayrı bir nesne değildir; yoklama kaydından istendiğinde üretilir.
 
 ### 3.5 İşlevsel olmayan gereksinimler
 
-#### 3.5.1 Performans
+#### 3.5.1 Performans [DEĞİŞTİ]
 
 Sayfa ilk yükleme süresi (FCP) 3G mobil ağlarda 1.8 saniyenin altında, masaüstü genişbant bağlantıda 0.8 saniyenin altında olmalıdır. RESTful API uç noktalarının okuma isteklerine dönüş süresi p95 düzeyinde 200 ms eşiğini aşmamalıdır. Eşzamanlı 150 yoklama doğrulaması 3 saniye içinde tamamlanmalıdır.
+
+- Arka plan videosu sayfa yüklendikten sonra inmeye başlar; aynı anda en fazla iki video bellekte tutulur. **[YENİ]**
 
 #### 3.5.2 Güvenilirlik
 
@@ -465,7 +471,8 @@ Canlı sistem dönemsel bazda %99.5 kesintisiz erişilebilirlikle çalışacakt�
 
 WCAG 2.1 Level AA erişilebilirlik standartlarına uygun renk kontrastları ve semantik HTML5 etiketleri kullanılacaktır. Kritik işlemlerde en az 2 aşamalı doğrulama modalı uygulanacaktır.
 
-- Kontrast koşulu açık ve koyu temanın ikisinde de sağlanır. **[YENİ]**
+- Kontrast koşulu açık ve koyu temanın ikisinde de, arka plan videosu oynarken de sağlanır. **[YENİ]**
+- Cihazında hareketi azaltmayı seçmiş ziyaretçide arka plan videosu kapalı başlar, giriş ve çıkış geçişi gösterilmez. **[YENİ]**
 - Arama ve pencereler yalnızca klavyeyle kullanılabilir. **[YENİ]**
 - Tek tuşla çalışan kısayollar kapatılabilir (WCAG 2.1.4). **[YENİ]**
 
@@ -743,3 +750,4 @@ Proje takviminin darlığı ve yönerge gereksinimlerinin hassasiyeti sebebiyle,
 | 1.1.0 | 27.12.2026 | FG-17 - FG-27 ve TR-06 - TR-12 eklendi. Rol matrisi, onay akışı, veri modeli, güvenlik kuralları ve diyagramlar güncellendi |
 | 1.1.1 | 27.12.2026 | Süper admin rolü ve sistem yönetimi: FG-28, TR-13 ve TR-14 eklendi; rol matrisi ve güvenlik kuralları güncellendi |
 | 1.1.2 | 28.12.2026 | Site görselleri, metinleri, iletişim bilgileri ve seçenek listeleri süper admine açıldı, sistem yönetimi kendi sayfasına taşındı: FG-28 genişletildi, 3.3.10 ve TR-15 eklendi |
+| 1.1.3 | 28.12.2026 | Ana sayfaya kapatılabilen arka plan videosu (FG-29), giriş ve çıkışa geçiş ekranı eklendi; performans ve kullanılabilirlik koşulları güncellendi |

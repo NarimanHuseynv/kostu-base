@@ -142,6 +142,7 @@ export function GuidePage() {
             tr("Numaranız ve e-postanız herkese açık sayfalarda görünmez. Bunları yalnızca SKS ile kulübünüzün ve kaydolduğunuz etkinliğin yetkilileri görür."),
             tr("Profil sayfasından verilerinizi indirebilir, düzeltebilir ve hesabınızı kapatabilirsiniz."),
             tr("Bir videoyu oynatmadığınız sürece YouTube ve Instagram’a hiçbir bilginiz gitmez."),
+            tr("Ana sayfadaki tanıtım videoları üniversitenin kendi sitesinden gelir. Üst menüdeki video düğmesiyle kapatabilirsiniz."),
             tr("Fotoğraf ve video yayımlamadan önce görünen kişilerin iznini alın."),
           ]}
         />

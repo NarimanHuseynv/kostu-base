@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { landingPath } from "../lib/api";
 import { CLASS_LEVELS, classLabel, isStudentNo } from "../lib/constants";
 import { campusEmail, parse, registerSchema } from "../lib/schemas";
 import { supabase } from "../lib/supabase";
@@ -29,9 +27,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
 
 /** Giriş, kayıt ve şifre yenileme isteği: hem pencerede hem /login sayfasında kullanılır */
 export function AuthForm({ onDone }: { onDone: () => void }) {
-  const { notify, reload, site } = useApp();
-  const pathname = usePathname();
-  const router = useRouter();
+  const { notify, enter, site } = useApp();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [sent, setSent] = useState(""); // gönderilen e-postanın açıklaması
   const [unconfirmed, setUnconfirmed] = useState("");
@@ -100,11 +96,8 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
               : "E-posta veya şifre hatalı.",
           );
         }
-        await reload();
+        await enter();
         notify(tr("Giriş yapıldı."));
-        // FG-02: rol paneline geç. Kulüp kadrosu, giriş penceresini bir etkinlikten açtıysa orada kalır.
-        const path = await landingPath();
-        if (path && (path !== "/panel" || pathname === "/")) router.push(path);
       } else {
         const { email, password: pw, ...meta } = parse(registerSchema, f);
         // Profil, veritabanındaki kayıt tetikleyicisi tarafından bu bilgilerle oluşturulur
@@ -118,7 +111,7 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
                 : error.message,
           );
         }
-        if (data.session) await reload();
+        if (data.session) await enter();
         notify(data.session ? tr("Hesabınız oluşturuldu.") : tr("Hesabınız oluşturuldu. E-postanıza gelen onay bağlantısına tıklayın."), data.session ? "success" : "info");
       }
       setPassword("");

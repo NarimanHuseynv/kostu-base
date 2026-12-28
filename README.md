@@ -38,8 +38,8 @@ Kulüp kurma başvurusu, etkinlik onayı, servisli kayıt, karekodlu yoklama ve 
 | **Komite ve görevler** | Kulüp komiteleri, görev panosu, not veya dosyayla teslim. |
 | **Görsel ve video** | Etkinlik afişi ve fotoğrafları, YouTube ve Instagram videosu, görselli duyuru. |
 | **SKS yönetimi** | Kullanıcı arama, rol değiştirme, hesap kapatma, denetim kaydı, PDF ve Excel raporları. |
-| **Sistem yönetimi** | Süper admin sitenin görsellerini, dört dildeki metinlerini ve iletişim bilgilerini değiştirir; hesap açar, şifre ve rol verir. Kulüp, etkinlik, salon, duyuru, video ve katılım belgesi kayıtlarını veritabanına girmeden düzeltir veya siler. |
-| **Arayüz** | Türkçe, Azerbaycanca, İngilizce ve Rusça. Açık ve koyu tema, `Ctrl K` araması, takvim aboneliği, tarayıcı bildirimi. |
+| **Sistem yönetimi** | Süper admin sitenin görsellerini, ana sayfa videolarını, dört dildeki metinlerini ve iletişim bilgilerini değiştirir; hesap açar, şifre ve rol verir. Kulüp, etkinlik, salon, duyuru, video ve katılım belgesi kayıtlarını veritabanına girmeden düzeltir veya siler. |
+| **Arayüz** | Türkçe, Azerbaycanca, İngilizce ve Rusça. Açık ve koyu tema, `Ctrl K` araması, takvim aboneliği, tarayıcı bildirimi. Ana sayfanın arkasında üniversitenin tanıtım videoları döner; üst menüdeki düğme videoyu kapatır. |
 
 ## Ekran görüntüleri
 
@@ -218,7 +218,7 @@ SRS_RAPORU_v1.1.md        yazılım gereksinim belgesi
 | `/reservations` | Salon doluluğu, ekipman stoku, rezervasyon talebi | Komite başkanı ve üstü, danışman, SKS |
 | `/advisor` | Danışman onayları ve kulüpleri | Akademik danışman |
 | `/admin` | Son onaylar, mekân ve stok, zimmet, kullanıcılar, raporlar, denetim kaydı | SKS, süper admin |
-| `/system` | Sistem yönetimi: site görselleri ve metinleri, hesaplar, şifreler ve bütün kayıtlar | Süper admin |
+| `/system` | Sistem yönetimi: site görselleri, videoları ve metinleri, hesaplar, şifreler ve bütün kayıtlar | Süper admin |
 
 </details>
 
@@ -314,7 +314,7 @@ Kamera ve tarayıcı bildirimi HTTPS veya localhost ister.
 
 ## English
 
-**KOSTÜ Base** is a management portal for student clubs and campus events at Kocaeli Health and Technology University (KOSTÜ), Türkiye. It covers club applications, two-step event approval by the academic advisor and the Health, Culture and Sports office (SKS), event registration with shuttle seats and waiting lists, attendance with a QR code that changes every 20 seconds, PDF certificates that anyone can verify, and room and equipment booking. A super admin can change the site's images, texts and contact details, create accounts, set passwords and edit or delete any record from the browser.
+**KOSTÜ Base** is a management portal for student clubs and campus events at Kocaeli Health and Technology University (KOSTÜ), Türkiye. It covers club applications, two-step event approval by the academic advisor and the Health, Culture and Sports office (SKS), event registration with shuttle seats and waiting lists, attendance with a QR code that changes every 20 seconds, PDF certificates that anyone can verify, and room and equipment booking. A super admin can change the site's images, background videos, texts and contact details, create accounts, set passwords and edit or delete any record from the browser.
 
 The interface is available in Turkish, Azerbaijani, English and Russian, in light and dark themes. It is built with Next.js 16, React 19, TypeScript, Tailwind CSS 4 and Supabase. Clients never write to tables directly: every write goes through a database function that checks the caller's role, and row level security filters every read.
 
@@ -326,4 +326,4 @@ The live site is at [kostu-base-pi.vercel.app](https://kostu-base-pi.vercel.app)
 
 [![GitHub: NarimanHuseynv](docs/rozet/github.svg)](https://github.com/NarimanHuseynv)
 
-<sub>Bu bir öğrenci projesidir, üniversitenin resmî ürünü değildir. KOSTÜ adı, logosu ve kampüs fotoğrafları Kocaeli Sağlık ve Teknoloji Üniversitesi'ne aittir. Ekran görüntülerindeki hesaplar ve kayıtlar demo verisidir.</sub>
+<sub>Bu bir öğrenci projesidir, üniversitenin resmî ürünü değildir. KOSTÜ adı, logosu, kampüs fotoğrafları ve tanıtım videoları Kocaeli Sağlık ve Teknoloji Üniversitesi'ne aittir. Ekran görüntülerindeki hesaplar ve kayıtlar demo verisidir.</sub>

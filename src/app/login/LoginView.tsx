@@ -16,7 +16,7 @@ import { SITE } from "../lib/site";
 
 /** Ayrı giriş sayfası. Oturum açıkken gelen kullanıcı kendi paneline yönlendirilir (FG-02). */
 export function LoginView() {
-  const { profile, data, site } = useApp();
+  const { profile, data, site, moving } = useApp();
   const router = useRouter();
   const [detail, setDetail] = useState<number | null>(null);
   // Şifre yenileme bağlantısıyla gelen kişi önce yeni şifresini belirler. Sunucu adresin # sonrasını görmez.
@@ -28,8 +28,8 @@ export function LoginView() {
   );
   const renewing = reset && link !== null;
   useEffect(() => {
-    if (profile && !(renewing && link === "open")) void landingPath().then((p) => router.replace(p ?? "/"));
-  }, [profile, router, renewing, link]);
+    if (profile && !moving.current && !(renewing && link === "open")) void landingPath().then((p) => router.replace(p ?? "/"));
+  }, [profile, moving, router, renewing, link]);
   const upcoming = approvedOf(data.events)
     .filter((e) => !eventIsOver(e))
     .slice(0, 3);

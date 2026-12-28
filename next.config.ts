@@ -7,7 +7,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`, // Next.js sayfa verisini satır içi betikle taşır
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https: ${supabase}`,
-  "media-src 'self' blob:",
+  `media-src 'self' blob: https: ${supabase}`, // ana sayfanın tanıtım videoları okulun sitesinden akar
   "font-src 'self' data:",
   `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")}${dev ? " ws:" : ""}`,
   "worker-src 'self' blob:",

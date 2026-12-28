@@ -1,8 +1,8 @@
 "use client";
 
-// Dil ve tema tercihi. İkisi de localStorage'da saklanır; layout.tsx'teki betik ilk boyamadan önce uygular.
+// Dil, tema ve arka plan videosu tercihi; üçü de localStorage'da saklanır. Dil ile temayı layout.tsx'teki betik ilk boyamadan önce uygular.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ChevronDown, Globe, Moon, Sun } from "lucide-react";
+import { Check, ChevronDown, Globe, Moon, Sun, Video, VideoOff } from "lucide-react";
 import { LANGS, getLang, onLang, setLang, tr, trx, type Lang } from "../lib/i18n";
 
 const read = (key: string) => {
@@ -58,6 +58,50 @@ export function ThemeToggle() {
     >
       <Moon size={19} className="dark:hidden" />
       <Sun size={19} className="hidden dark:block" />
+    </button>
+  );
+}
+
+// ---------- Ana sayfanın arka plan videosu ----------
+let film: "on" | "off" | null = null; // bu sayfada yapılan seçim; depolama kapalıysa yalnızca burada durur
+const films = new Set<() => void>();
+const onFilm = (f: () => void) => {
+  films.add(f);
+  addEventListener("storage", f); // başka sekmede değişirse
+  return () => {
+    films.delete(f);
+    removeEventListener("storage", f);
+  };
+};
+
+/** Varsayılan açıktır. Cihazında hareketi azaltmayı veya veri tasarrufunu seçmiş ziyaretçide, kendisi açana kadar kapalıdır (WCAG 2.2.2). */
+function filmOn(): boolean {
+  const choice = read("kb-film") ?? film;
+  if (choice) return choice === "on";
+  const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !net?.saveData && !net?.effectiveType?.includes("2g") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+export const useFilm = () => useSyncExternalStore(onFilm, filmOn, () => true);
+/** Videoyu ziyaretçi bu sayfada kendisi mi açtı? Açılamazsa nedenini öğrenmek ister. */
+export const filmAsked = () => film === "on";
+
+/** Arka plan videosunu tek tuşla açar ve kapatır */
+export function FilmToggle() {
+  const on = useFilm();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        film = on ? "off" : "on";
+        write("kb-film", film);
+        films.forEach((f) => f());
+      }}
+      aria-pressed={on}
+      aria-label={tr("Arka plan videosu")}
+      title={on ? tr("Arka plan videosunu kapat") : tr("Arka plan videosunu aç")}
+      className="kb-ring rounded-lg p-2 text-soft hover:bg-wash hover:text-ink"
+    >
+      {on ? <Video size={19} /> : <VideoOff size={19} />}
     </button>
   );
 }

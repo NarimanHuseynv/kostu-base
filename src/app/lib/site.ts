@@ -7,6 +7,8 @@ export type Photo = { src: string; alt: string };
 
 const KOSTU = "https://kocaelisaglik.edu.tr";
 const SKS_FILES = `${KOSTU}/media/uploads/saglik-kultur-spor`;
+/** Okulun ana sayfasındaki tanıtım videolarının 1280×720 sürümleri (0,5–8 MB). Üst klasördeki 4K dosyalar 95 MB'a varır, sayfayı yavaşlatır. */
+const FILMS = `${KOSTU}/media/slider/video/mobil`;
 
 export const SITE = {
   image_home: "/images/kampus-1.jpg",
@@ -21,6 +23,17 @@ export const SITE = {
     { src: "/images/kampus-senlik.jpg", alt: "Kampüs bahçesinde öğrenci şenliği" satisfies Key },
     { src: "/images/kampus-kutuphane.jpg", alt: "KOSTÜ kütüphanesi" satisfies Key },
   ] as Photo[],
+
+  /** Ana sayfanın arkasında sırayla dönen videolar; okulun sitesinden akar, kopyalanmaz */
+  list_videos: [
+    "web_site_genel_tanıtım",
+    "dis-hastanesi-banner",
+    "MEZUNİYET_WEB_SİTE_Revize",
+    "web-site-akademik-acilis-revize-web-v2",
+    "revize_geneldronegörüntüsü",
+    "TALİP_BEY_AÇILIŞ_WEB_SİTE_VİDEO",
+    "rektörhocagenelvideo",
+  ].map((name) => `${FILMS}/${encodeURIComponent(name)}.mp4`),
 
   address: "Yeniköy Mahallesi Ilıca Caddesi No:29, 41275 Başiskele/Kocaeli",
   phone: "0262 999 80 85",
@@ -63,7 +76,7 @@ export type Site = typeof SITE;
 export type SiteKey = keyof Site;
 export type ImageKey = Extract<SiteKey, `image_${string}`>;
 export type InfoKey = Extract<SiteKey, "address" | "phone" | "email" | `link_${string}`>;
-export type ListKey = Extract<SiteKey, `list_${string}`>;
+export type ListKey = Exclude<Extract<SiteKey, `list_${string}`>, "list_videos">;
 
 /** Yönetim ekranında ve denetim kaydında görünen adları */
 export const SITE_LABELS = {
@@ -74,6 +87,7 @@ export const SITE_LABELS = {
   image_logo: "Amblem",
   image_logo_wide: "Yatay logo",
   photos: "“Kampüsten” fotoğrafları",
+  list_videos: "Ana sayfa tanıtım videoları",
   address: "Adres",
   phone: "Telefon",
   email: "SKS e-postası",
@@ -97,6 +111,12 @@ export const SITE_LABELS = {
 } satisfies Record<SiteKey, Key | "Instagram" | "X" | "LinkedIn" | "YouTube">;
 
 export const siteOf = (rows: SiteRow[] = []): Site => ({ ...SITE, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) });
+
+const FILM = /^(https?:\/)?\/[^\s"'<>\\]+\.(mp4|webm)(\?[^\s"'<>\\]*)?$/i;
+export const isFilm = (address: string) => FILM.test(address);
+/** Videosuz ana sayfa seçimi. Veritabanı boş liste saklamaz; adres olmayan satır oynatılmaz. */
+export const NO_FILMS = ["yok"];
+export const filmsOf = (site: Site) => site.list_videos.filter(isFilm);
 
 const TEXT = "text:";
 export type Texts = Record<string, Partial<Record<Lang, string>>>;

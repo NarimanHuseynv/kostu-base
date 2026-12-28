@@ -8,6 +8,7 @@ import { tr } from "../lib/i18n";
 import { SITE } from "../lib/site";
 import type { EventItem } from "../lib/types";
 import { useApp } from "./ctx";
+import { HomeFilm } from "./film";
 import { EditLink, SiteImage } from "./site";
 import { Lightbox } from "./ui";
 import { Videos, clipsOf } from "./video";
@@ -93,13 +94,15 @@ export function HeroSlider({ featured }: { featured: EventItem[] }) {
   const image = ev ? "image_event" : "image_home";
   const builtIn = site[image] === SITE[image];
   const link = "rounded-lg px-5 py-2.5 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";
+  const edit = "absolute right-4 top-4 rounded-lg bg-navy px-3 py-2 text-white ring-1 ring-white/50 hover:bg-navy/80";
   return (
     <section
       aria-roledescription={tr("slayt gösterisi")}
       aria-label={tr("Öne çıkanlar")}
-      className="relative -mx-4 -mt-7 grid grid-cols-1 overflow-hidden bg-navy text-white sm:mx-0 sm:mt-0 sm:rounded-3xl lg:min-h-[430px] lg:grid-cols-[1fr_1.25fr]"
+      className="kb-hero relative -mx-4 -mt-7 grid grid-cols-1 overflow-hidden bg-navy text-white sm:mx-0 sm:mt-0 sm:rounded-3xl lg:min-h-[430px] lg:grid-cols-[1fr_1.25fr]"
     >
-      <div className="relative h-60 sm:h-80 lg:order-2 lg:h-auto">
+      <HomeFilm />
+      <div className="kb-hero-media relative h-60 sm:h-80 lg:order-2 lg:h-auto">
         {ev?.poster_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- afiş Supabase Storage adresi olabilir
           <img key={ev.id} src={ev.poster_url} alt="" className="kb-fade absolute inset-0 h-full w-full object-cover" />
@@ -110,16 +113,18 @@ export function HeroSlider({ featured }: { featured: EventItem[] }) {
             fill
             sizes="(max-width: 1024px) 100vw, 720px"
             preload={!ev}
-            className={`object-cover ${builtIn ? "object-[25%_70%]" : ""}`}
+            className={`kb-hero-photo object-cover ${builtIn ? "object-[25%_70%]" : ""}`}
           />
         )}
-        {/* Afişli slaytta görsel etkinliğin kendi kaydından değişir */}
-        <EditLink
-          part={ev?.poster_url ? "events" : "images"}
-          q={ev?.poster_url ? ev.title : undefined}
-          label={tr("Görseli değiştir")}
-          className="absolute right-4 top-4 rounded-lg bg-navy px-3 py-2 text-white ring-1 ring-white/50 hover:bg-navy/80"
-        />
+        {/* Afişli slaytta görsel etkinliğin kendi kaydından değişir. Video oynarken fotoğrafın yerinde video görünür. */}
+        {ev?.poster_url ? (
+          <EditLink part="events" q={ev.title} label={tr("Görseli değiştir")} className={edit} />
+        ) : (
+          <>
+            <EditLink part="images" label={tr("Görseli değiştir")} className={`kb-film-off ${edit}`} />
+            <EditLink part="images" label={tr("Videoları düzenle")} className={`kb-film-on ${edit}`} />
+          </>
+        )}
       </div>
       <div className="flex flex-col justify-center px-5 pb-16 pt-8 sm:px-10">
         {ev ? (

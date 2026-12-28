@@ -1,18 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bell, LogIn, LogOut, ScanLine, Search } from "lucide-react";
 import { CLUB_ROLE_LABELS, GLOBAL_ROLE_LABELS } from "../lib/constants";
-import { disablePush } from "../lib/push";
-import { supabase } from "../lib/supabase";
 import { Brand } from "./brand";
 import { useApp } from "./ctx";
 import { useMenu } from "./menu";
-import { LangMenu, ThemeToggle } from "./prefs";
+import { FilmToggle, LangMenu, ThemeToggle } from "./prefs";
 import { Avatar, Button } from "./ui";
 import { usePath } from "./url";
 import { tr } from "../lib/i18n";
+import { filmsOf } from "../lib/site";
 
 /** Kurumsal başlık: amblem, dikey ayırıcı, portal adı ve üniversite adı */
 function BrandLink({ className }: { className: string }) {
@@ -33,21 +31,12 @@ function BrandLink({ className }: { className: string }) {
 export function Header() {
   const app = useApp();
   const pathname = usePath();
-  const router = useRouter();
   const { main, staff } = useMenu();
   const { profile, staffClubIds } = app;
   const unread = app.data.notifications.filter((n) => !n.read_at).length;
 
   const clubRole = staffClubIds.length > 0 ? app.myClubRole(staffClubIds[0]) : null;
   const role = !profile ? "" : profile.global_role === "student" && clubRole ? CLUB_ROLE_LABELS[clubRole] : GLOBAL_ROLE_LABELS[profile.global_role];
-
-  async function signOut() {
-    await disablePush().catch(() => undefined);
-    await supabase.auth.signOut();
-    router.push("/"); // yetkili sayfadaysa, sayfa girişe yönlendirmeden önce çıkılsın
-    await app.reload();
-    app.notify(tr("Oturum kapatıldı."));
-  }
 
   const navLink = (l: { href: string; label: string }) => {
     const here = pathname === l.href;
@@ -84,12 +73,13 @@ export function Header() {
         <BrandLink className="flex w-fit" />
       </div>
       <div className="sticky top-0 z-40 border-b border-line bg-surface shadow-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 pt-2 lg:gap-6 lg:pt-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 pt-2 max-[359px]:gap-1 max-[359px]:px-2 lg:gap-6 lg:pt-3">
           <BrandLink className="hidden lg:flex" />
           {searchButton("flex flex-1 sm:max-w-72 lg:hidden")}
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 max-[359px]:gap-0 sm:gap-1.5">
             <LangMenu />
             <ThemeToggle />
+            {pathname === "/" && filmsOf(app.site).length > 0 && <FilmToggle />}
             {profile ? (
               <>
                 {profile.global_role === "student" && (
@@ -117,7 +107,7 @@ export function Header() {
                     <span className="block truncate text-xs text-link">{role}</span>
                   </span>
                 </Link>
-                <button onClick={signOut} className="kb-ring rounded-lg p-2 text-soft hover:bg-wash hover:text-ink" aria-label={tr("Çıkış yap")} title={tr("Çıkış yap")}>
+                <button onClick={app.leave} className="kb-ring rounded-lg p-2 text-soft hover:bg-wash hover:text-ink" aria-label={tr("Çıkış yap")} title={tr("Çıkış yap")}>
                   <LogOut size={18} />
                 </button>
               </>

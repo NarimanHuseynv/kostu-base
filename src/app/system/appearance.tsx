@@ -1,12 +1,12 @@
 "use client";
 
-// Sitenin görselleri, metinleri, iletişim bilgileri ve listeleri. Değişiklik kaydedilince yayındadır, her zaman varsayılana dönülebilir.
-import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ImageUp, Loader2, RotateCcw, X } from "lucide-react";
+// Sitenin görselleri, videoları, metinleri, iletişim bilgileri ve listeleri. Değişiklik kaydedilince yayındadır, her zaman varsayılana dönülebilir.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, ImageUp, Loader2, Plus, RotateCcw, X } from "lucide-react";
 import { acceptOf, api, uploadFile } from "../lib/api";
 import { LANGS, tr, trx, type Key, type Lang } from "../lib/i18n";
 import { parse, siteInfoSchema } from "../lib/schemas";
-import { SITE, SITE_LABELS, textKey, textsOf, type ImageKey, type InfoKey, type ListKey, type Photo, type SiteKey } from "../lib/site";
+import { NO_FILMS, SITE, SITE_LABELS, filmsOf, isFilm, textKey, textsOf, type ImageKey, type InfoKey, type ListKey, type Photo, type SiteKey } from "../lib/site";
 import { errMsg, useAct, useApp } from "../components/ctx";
 import { useForm } from "../components/forms";
 import { SiteImage } from "../components/site";
@@ -64,6 +64,7 @@ const IMAGES: [key: ImageKey, where: Key][] = [
 ];
 
 export function Images() {
+  const { site } = useApp();
   return (
     <div className="space-y-6">
       <p className="text-mute text-sm">
@@ -74,7 +75,34 @@ export function Images() {
           <ImageCard key={name} name={name} where={trx(where)} />
         ))}
       </ul>
-      <Photos />
+      <ListCard
+        setting="list_videos"
+        about={tr("Ana sayfanın arkasında sessizce ve sırayla döner. Video ekleyin, çıkarın veya sırasını değiştirin; hepsi çıkarılırsa sayfa videosuz görünür.")}
+        action={tr("Videoları düzenle")}
+        empty={tr("Video yok; ana sayfa videosuz görünüyor.")}
+        form={FilmsForm}
+      >
+        {filmsOf(site).map((src) => (
+          <li key={src}>
+            <Clip src={src} />
+            <span className="text-mute mt-1 block truncate text-xs">{filmName(src)}</span>
+          </li>
+        ))}
+      </ListCard>
+      <ListCard
+        setting="photos"
+        about={tr("Ana sayfanın altındaki bölüm. Fotoğraf ekleyin, çıkarın veya sırasını değiştirin; hepsi çıkarılırsa bölüm görünmez.")}
+        action={tr("Fotoğrafları düzenle")}
+        empty={tr("Fotoğraf yok; bölüm ana sayfada görünmüyor.")}
+        form={PhotosForm}
+      >
+        {site.photos.map((p, i) => (
+          <li key={`${i}${p.src}`}>
+            <Thumb photo={p} />
+            <span className="text-mute mt-1 block text-xs">{trx(p.alt)}</span>
+          </li>
+        ))}
+      </ListCard>
     </div>
   );
 }
@@ -108,12 +136,26 @@ function ImageCard({ name, where }: { name: ImageKey; where: string }) {
   );
 }
 
-/** Ana sayfanın "Kampüsten" bölümü */
-function Photos() {
+/** Ana sayfadaki video ve fotoğraf listesi: önizleme, düzenleme penceresi, varsayılana dönüş */
+function ListCard({
+  setting,
+  about,
+  action,
+  empty,
+  form: Form,
+  children,
+}: {
+  setting: "list_videos" | "photos";
+  about: string;
+  action: string;
+  empty: string;
+  form: (p: { onClose: () => void }) => ReactNode;
+  children: ReactNode[];
+}) {
   const { site } = useApp();
   const [edit, setEdit] = useState(false);
-  const label = trx(SITE_LABELS.photos);
-  const changed = site.photos !== SITE.photos;
+  const label = trx(SITE_LABELS[setting]);
+  const changed = site[setting] !== SITE[setting];
   return (
     <Card className="space-y-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -121,31 +163,160 @@ function Photos() {
           <h2 className="flex flex-wrap items-center gap-2 font-bold text-ink">
             {label} {changed && <Badge tone="sky">{tr("Değiştirildi")}</Badge>}
           </h2>
-          <p className="text-sm text-soft">{tr("Ana sayfanın altındaki bölüm. Fotoğraf ekleyin, çıkarın veya sırasını değiştirin; hepsi çıkarılırsa bölüm görünmez.")}</p>
+          <p className="text-sm text-soft">{about}</p>
         </div>
         <span className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setEdit(true)}>
-            {tr("Fotoğrafları düzenle")}
+            {action}
           </Button>
-          {changed && <ResetButton setting="photos" name={label} />}
+          {changed && <ResetButton setting={setting} name={label} />}
         </span>
       </div>
-      {site.photos.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {site.photos.map((p, i) => (
-            <li key={`${i}${p.src}`}>
-              <Thumb photo={p} />
-              <span className="text-mute mt-1 block text-xs">{trx(p.alt)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>{tr("Fotoğraf yok; bölüm ana sayfada görünmüyor.")}</Empty>
-      )}
-      {edit && <PhotosForm onClose={() => setEdit(false)} />}
+      {children.length > 0 ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{children}</ul> : <Empty>{empty}</Empty>}
+      {edit && <Form onClose={() => setEdit(false)} />}
     </Card>
   );
 }
+
+// ---------- Arka plan videoları ----------
+const MAX_FILMS = 12;
+
+/** Videonun birinci saniyesindeki karesi; dosyanın tamamı inmez */
+const Clip = ({ src }: { src: string }) => (
+  <video src={`${src}#t=1`} preload="metadata" muted playsInline aria-hidden tabIndex={-1} className="aspect-[3/2] w-full rounded-lg bg-wash object-cover" />
+);
+
+/** "web_site_genel_tanıtım.mp4" */
+function filmName(src: string) {
+  const file = src.split("?")[0].split("/").pop()!;
+  try {
+    return decodeURIComponent(file);
+  } catch {
+    return file;
+  }
+}
+
+/** Videonun en ve boyu; tarayıcı açamazsa null */
+function sizeOf(src: string) {
+  return new Promise<{ w: number; h: number } | null>((done) => {
+    const v = document.createElement("video");
+    const end = (ok: boolean) => {
+      clearTimeout(timer);
+      done(ok && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null);
+      v.onloadedmetadata = v.onerror = null;
+      v.removeAttribute("src");
+      v.load();
+    };
+    const timer = setTimeout(() => end(false), 15_000);
+    v.preload = "metadata";
+    v.onloadedmetadata = () => end(true);
+    v.onerror = () => end(false);
+    v.src = src;
+  });
+}
+
+/** Adresi tarayıcıda dener, listeye yazılacak adresi döndürür. Kurallar: en çok 120 karakter (veritabanı) ve 1920×1080. */
+async function checkFilm(address: string): Promise<string> {
+  if (!isFilm(address)) throw new Error("Videonun .mp4 veya .webm ile biten adresini yazın. YouTube ve Instagram bağlantısı burada oynamaz.");
+  // Okulun sitesindeki büyük dosyaların aynı adla hafif bir kopyası vardır; varsa o kullanılır
+  const light = address.replace(/(kocaelisaglik\.edu\.tr\/media\/slider\/video\/)(?!mobil\/)/i, "$1mobil/");
+  for (const src of new Set([light, address])) {
+    const size = await sizeOf(src);
+    if (!size) continue;
+    if (size.w * size.h > 1920 * 1080) throw new Error(`Bu video ${size.w}×${size.h} çözünürlükte. En fazla 1920×1080 bir video seçin.`);
+    if (src.length > 120) throw new Error("Video adresi en fazla 120 karakter olabilir.");
+    return src;
+  }
+  throw new Error("Video bu adresten açılamadı. Adresi tarayıcıda açıp deneyin.");
+}
+
+function FilmsForm({ onClose }: { onClose: () => void }) {
+  const { site } = useApp();
+  const { busy, err, submit } = useForm();
+  const [list, setList] = useState(() => filmsOf(site));
+  const [address, setAddress] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [msg, setMsg] = useState("");
+  /** Adres kutusunda yazılı videoyla birlikte liste */
+  async function withNew() {
+    if (!address.trim()) return list;
+    if (list.length >= MAX_FILMS) throw new Error("En fazla 12 video eklenebilir.");
+    const src = await checkFilm(address.trim());
+    if (list.includes(src)) throw new Error("Bu video listede var.");
+    return [...list, src];
+  }
+  async function add() {
+    setChecking(true);
+    setMsg("");
+    try {
+      setList(await withNew());
+      setAddress("");
+    } catch (x) {
+      setMsg(errMsg(x));
+    } finally {
+      setChecking(false);
+    }
+  }
+  const save = async () => {
+    const next = await withNew(); // "Video ekle"ye basılmadan kaydedilen adres kaybolmaz
+    await api.superSaveSite({ list_videos: next.join() === SITE.list_videos.join() ? null : next.length ? next : NO_FILMS });
+  };
+  return (
+    <Modal open onClose={onClose} size="lg" title={trx(SITE_LABELS.list_videos)}>
+      <form className="space-y-4" onSubmit={submit(save, tr("Videolar kaydedildi."), onClose)}>
+        <ErrorBox>{err || msg}</ErrorBox>
+        <ul className="divide-y divide-line">
+          {list.map((src, i) => (
+            <li key={src} className="flex items-center gap-3 py-3 first:pt-0">
+              <span className="w-24 shrink-0">
+                <Clip src={src} />
+              </span>
+              <span className="min-w-0 flex-1 break-words text-sm text-ink">{filmName(src)}</span>
+              <UpButton first={i === 0} label={tr("Video {n}, öne al", { n: i + 1 })} onClick={() => setList(raise(list, i))} />
+              <RemoveButton label={tr("Video {n}, çıkar", { n: i + 1 })} onClick={() => setList(list.filter((x) => x !== src))} />
+            </li>
+          ))}
+        </ul>
+        {list.length === 0 && <Empty>{tr("Video yok; ana sayfa videosuz görünüyor.")}</Empty>}
+        <Field label={tr("Yeni videonun adresi")} hint={tr(".mp4 veya .webm ile biten adres. Kısa ve en fazla 1920×1080 bir video seçin; büyük dosya sayfayı yavaşlatır.")}>
+          <input
+            className="kb-input"
+            inputMode="url"
+            placeholder="https://…/video.mp4"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault(); // Enter formu göndermez, videoyu listeye ekler
+              void add();
+            }}
+          />
+        </Field>
+        <Button type="button" size="sm" variant="secondary" disabled={checking || !address.trim()} onClick={add}>
+          {checking ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} {checking ? tr("Denetleniyor…") : tr("Video ekle")}
+        </Button>
+        <Button type="submit" className="w-full" disabled={busy || checking}>
+          {tr("Kaydet")}
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+// ---------- "Kampüsten" fotoğrafları ----------
+/** i. öğe bir sıra öne geçer */
+const raise = <T,>(list: T[], i: number) => [...list.slice(0, i - 1), list[i], list[i - 1], ...list.slice(i + 1)];
+const icon = "kb-ring shrink-0 rounded-lg p-2 text-soft hover:bg-wash2 hover:text-ink disabled:opacity-40";
+const UpButton = ({ first, label, onClick }: { first: boolean; label: string; onClick: () => void }) => (
+  <button type="button" className={icon} disabled={first} aria-label={label} title={tr("Öne al")} onClick={onClick}>
+    <ArrowUp size={16} />
+  </button>
+);
+const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button type="button" className={icon} aria-label={label} title={tr("Çıkar")} onClick={onClick}>
+    <X size={16} />
+  </button>
+);
 
 const Thumb = ({ photo }: { photo: Photo }) => (
   // eslint-disable-next-line @next/next/no-img-element -- depolama adresi
@@ -176,9 +347,7 @@ function PhotosForm({ onClose }: { onClose: () => void }) {
       setUploading(false);
     }
   }
-  const up = (i: number) => setList([...list.slice(0, i - 1), list[i], list[i - 1], ...list.slice(i + 1)]);
   const save = () => api.superSaveSite({ photos: list.map((p) => ({ src: p.src, alt: p.alt.trim() })) });
-  const icon = "kb-ring shrink-0 rounded-lg p-2 text-soft hover:bg-wash2 hover:text-ink disabled:opacity-40";
   return (
     <Modal open onClose={onClose} size="lg" title={tr("“Kampüsten” fotoğrafları")}>
       <form className="space-y-4" onSubmit={submit(save, tr("Fotoğraflar kaydedildi."), onClose)}>
@@ -202,12 +371,8 @@ function PhotosForm({ onClose }: { onClose: () => void }) {
                   />
                 </Field>
               </span>
-              <button type="button" className={icon} disabled={i === 0} aria-label={tr("Fotoğraf {n}, öne al", { n: i + 1 })} title={tr("Öne al")} onClick={() => up(i)}>
-                <ArrowUp size={16} />
-              </button>
-              <button type="button" className={icon} aria-label={tr("Fotoğraf {n}, çıkar", { n: i + 1 })} title={tr("Çıkar")} onClick={() => setList(list.filter((x) => x !== p))}>
-                <X size={16} />
-              </button>
+              <UpButton first={i === 0} label={tr("Fotoğraf {n}, öne al", { n: i + 1 })} onClick={() => setList(raise(list, i))} />
+              <RemoveButton label={tr("Fotoğraf {n}, çıkar", { n: i + 1 })} onClick={() => setList(list.filter((x) => x !== p))} />
             </li>
           ))}
         </ul>
