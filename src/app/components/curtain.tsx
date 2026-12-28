@@ -1,14 +1,14 @@
 "use client";
 
 // Giriş ve çıkış geçişi: perde kapanır, altında kullanıcının verisi iner ve sayfa değişir, perde açılır.
-// Süreler globals.css'teki .kb-curtain ile aynıdır. Veri hazırsa geçişin tamamı yarım saniyeden kısadır.
-import { useCallback, useRef, useState } from "react";
+// Kapanış ve açılış süreleri globals.css'teki .kb-curtain ile aynıdır. Veri hazırsa geçişin tamamı yaklaşık yarım saniyedir.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Brand } from "./brand";
 
 const CLOSE = 160; // ms
-const HOLD = 120; // yazının okunması için perdenin kapalı kaldığı en kısa süre
+const HOLD = 80; // yazının okunması için perdenin kapalı kaldığı en kısa süre
 const OPEN = 200;
-const LIMIT = 6000; // ağ çok yavaşsa perde daha fazla beklemez; iş arkada sürer
+const LIMIT = 8000; // ağ çok yavaşsa perde daha fazla beklemez, iş arkada sürer. Supabase istemcisi düşen isteği 7 saniye yineler; perde hata yazısından önce açılmaz.
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
@@ -18,10 +18,19 @@ export async function moved(from: string) {
 }
 
 export function useCurtain() {
-  const [look, setLook] = useState<{ title: string; text: string; open?: boolean } | null>(null);
+  const [look, setLook] = useState<{ title: string; text: string; shut: () => void; open?: boolean } | null>(null);
   const moving = useRef(false);
 
+  // Perde, açılışı bitince kalkar (onTransitionEnd). Tarayıcı haber vermezse saydam duran perdeyi bu zamanlayıcı kaldırır.
+  const open = look?.open;
+  useEffect(() => {
+    if (!open) return;
+    const done = setTimeout(() => setLook(null), OPEN * 5);
+    return () => clearTimeout(done);
+  }, [open]);
+
   /**
+   * Kapanış ve açılışın bittiğini tarayıcı bildirir; yoğun bir bilgisayarda ikisi de geç başlayabildiği için süre saymak yetmez.
    * work, ekranı değiştirmeden önce closed sözünü bekler: değişiklik yarı saydam perdeden görünmez.
    * Dönen söz perde açılmaya başlarken sonuçlanır; geçiş sürerken gelen ikinci istek yok sayılır.
    * Hareketi azaltmayı seçen kullanıcıda iş perdesiz yapılır.
@@ -30,21 +39,26 @@ export function useCurtain() {
     if (moving.current) return;
     moving.current = true;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!still) setLook({ title, text });
+    const closed = new Promise<void>((shut) => {
+      if (still) return shut();
+      setLook({ title, text, shut });
+      setTimeout(shut, CLOSE * 4); // haber gelmezse (örneğin arka plandaki sekme) beklenmez
+    });
+    const read = closed.then(() => (still ? undefined : wait(HOLD)));
     const lift = () => setLook((l) => l && { ...l, open: true });
     const late = setTimeout(lift, LIMIT);
     try {
-      await Promise.all(still ? [work(Promise.resolve())] : [work(wait(CLOSE)), wait(CLOSE + HOLD)]);
+      await work(closed);
     } finally {
-      moving.current = false;
+      await read; // iş hata verse de perde yarıda dönmez, önce kapanır
       clearTimeout(late);
+      moving.current = false;
       lift();
-      setTimeout(() => setLook((l) => (l?.open ? null : l)), OPEN);
     }
   }, []);
 
   const curtain = look && (
-    <div role="status" className="kb-curtain" data-open={look.open}>
+    <div role="status" className="kb-curtain" data-open={look.open} onAnimationEnd={look.shut} onTransitionEnd={(e) => look.open && e.target === e.currentTarget && setLook(null)}>
       <div>
         <Brand size={84} />
         <p className="mt-5 font-head text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{look.title}</p>
